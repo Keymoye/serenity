@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/layout/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
-import { pushToast } from "@/components/ui/Toast";
+import { useToast } from "@/components/ui/Toast";
 
 interface Props {
   id: string;
@@ -12,22 +12,18 @@ interface Props {
 }
 
 export default function CancelBookingButton({ id, onSuccess }: Props) {
+  const pushToast = useToast();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
-    // Confirm with user before proceeding
-    const confirmed = window.confirm(
-      "Cancel your booking? Your time slot will be released immediately for other customers.",
-    );
-    if (!confirmed) {
-      return;
-    }
-
     setLoading(true);
     try {
-      const res = await fetch(`/api/booking/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const res = await fetch(`/api/booking/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
       if (res.ok) {
         pushToast("success", "Booking cancelled");
         if (onSuccess) {

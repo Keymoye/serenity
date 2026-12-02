@@ -1,43 +1,61 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/services/authService";
+import { requireCustomer } from "@/lib/services/authService";
 import { logger } from "@/lib/utils/logger";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
+import { changePasswordSchema } from "@/lib/utils/validation";
 import { updatePasswordForCurrentUser } from "@/lib/application/profile.service";
+import { toProfileId } from "@/lib/domain/brand";
 
 export async function POST(request: Request) {
   const correlationId = randomUUID();
   const log = logger.withContext({ correlationId, route: "profile.password" });
   try {
-    const current = await getCurrentUser();
+    const response = NextResponse.next();
+    const current = await requireCustomer({
+      mode: "throw",
+      route: "profile.password",
+    }, response);
 
-    if (!current) {
+    const json = (await request.json()) as unknown;
+    const parsed = changePasswordSchema.safeParse(json);
+
+    if (!parsed.success) {
+      logger.warn("Password change validation failed", {
+        userId: current.user.id,
+        issues: parsed.error.issues,
+      });
       return NextResponse.json(
-        { error: "Unauthorized.", code: "UNAUTHENTICATED" },
-        { status: 401 }
-      );
-    }
-
-    const json = (await request.json()) as { password?: string };
-    const password = json.password;
-
-    if (!password) {
-      return NextResponse.json(
-        { error: "Password is required.", code: "VALIDATION_ERROR" },
-        { status: 400 }
+        {
+          success: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message:
+              parsed.error.issues[0]?.message ?? "Invalid password data.",
+          },
+        },
+        { status: 400 },
       );
     }
 
     await updatePasswordForCurrentUser(
-      { password },
-      { userId: current.user.id, profileId: current.profile.id },
+      {
+        currentPassword: parsed.data.currentPassword,
+        newPassword: parsed.data.newPassword,
+      },
+      {
+        userId: current.user.id,
+        profileId: toProfileId(current.profile!.id),
+        email: current.user.email ?? "",
+      },
+      undefined,
+      response,
     );
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: response.headers });
   } catch (error) {
     log.error("Unexpected error in password update route", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
-

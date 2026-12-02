@@ -2,15 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServerAuthClient } from "@/lib/infra/supabase/authClient";
 import { ensureOAuthProfile } from "@/lib/application/auth.service";
 import { logger } from "@/lib/utils/logger";
+import { resolveSafeRedirectPath } from "@/lib/utils/safeRedirect";
 
 export async function GET(request: NextRequest) {
-  const { searchParams, origin } = new URL(request.url);
+  const requestUrl = new URL(request.url);
+  const searchParams = requestUrl.searchParams;
 
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
 
-  // Validate next param — prevent open redirect. Must start with / and contain no backslashes
-  const redirectTo = next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/dashboard";
+  // Derive the origin from the actual Host header, not request.url.
+  // Next.js normalizes request.url (127.0.0.1 -> localhost), which would flip
+  // the redirect host. The session cookie set on this response is host-only for
+  // the actual connection host, so the redirect must stay on that same host or
+  // the browser will drop the cookie and middleware sees no session.
+  const host = request.headers.get("host") || requestUrl.host;
+  const origin = `${requestUrl.protocol}//${host}`;
+
+  // Validate next param — prevent open redirect (shared rule with the login page).
+  const redirectTo = resolveSafeRedirectPath(searchParams.get("next"), "/dashboard");
 
   if (!code) {
     // No code = direct visit or error
@@ -20,7 +29,10 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const supabase = await getSupabaseServerAuthClient();
+  // Create response first so session cookies from exchangeCodeForSession
+  // are explicitly written onto the redirect response (mirrors /api/auth/login).
+  const response = NextResponse.redirect(new URL(redirectTo, origin));
+  const supabase = await getSupabaseServerAuthClient(response);
 
   // Exchange the code for a session
   // This is required for both OAuth and magic link PKCE flows
@@ -33,13 +45,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // Ensure a profile row exists for OAuth/magic link users
+  // Ensure a profile row exists for OAuth/magic link users.
+  // If this fails, send the user to /auth/setup to retry (S3).
   try {
     await ensureOAuthProfile(data.user);
   } catch (profileError) {
-    logger.error("Profile ensure failed in callback", profileError, { userId: data.user.id });
-    // Non-blocking — do not prevent login
+    logger.error("Profile ensure failed in callback — redirecting to setup", profileError, { userId: data.user.id });
+    const setupUrl = new URL("/auth/setup", origin);
+    setupUrl.searchParams.set("next", redirectTo);
+    return NextResponse.redirect(setupUrl);
   }
 
-  return NextResponse.redirect(new URL(redirectTo, origin));
+  return response;
 }

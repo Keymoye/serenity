@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/utils/logger";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
-import { requireAdmin } from "@/lib/infra/supabase/currentUser";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
+import { requireAdmin } from "@/lib/services/authService";
 import {
   listAdminBookingRows,
   updateBookingStatusAdmin,
@@ -15,12 +15,13 @@ export async function GET(req: Request) {
   const log = logger.withContext({ correlationId, route: "admin.bookings.GET" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     // fetch all rows first, then apply any filtering/pagination in-memory
     let rows = await listAdminBookingRows({
       userId: current.user.id,
-      role: current.profile.role,
+      role: current.profile!.role,
     });
 
     const urlObj = new URL(req.url);
@@ -51,10 +52,10 @@ export async function GET(req: Request) {
       }
     }
 
-    return NextResponse.json(rows);
+    return NextResponse.json(rows, { headers: response.headers });
   } catch (error) {
     log.error("GET /api/admin/bookings failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -64,7 +65,8 @@ export async function PUT(req: Request) {
   const log = logger.withContext({ correlationId, route: "admin.bookings.PUT" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     const body = await req.json();
     const parsed = adminBookingStatusSchema.safeParse({
@@ -74,19 +76,19 @@ export async function PUT(req: Request) {
 
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid payload.", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid payload." } },
         { status: 400 },
       );
     }
 
     const updated = await updateBookingStatusAdmin(
       parsed.data,
-      { userId: current.user.id, role: current.profile.role },
+      { userId: current.user.id, role: current.profile!.role },
     );
-    return NextResponse.json(updated);
+    return NextResponse.json(updated, { headers: response.headers });
   } catch (error) {
     log.error("PUT /api/admin/bookings failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -96,25 +98,26 @@ export async function DELETE(req: Request) {
   const log = logger.withContext({ correlationId, route: "admin.bookings.DELETE" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     const body = await req.json();
     const parsed = adminBookingDeleteSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid input.", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
         { status: 400 },
       );
     }
 
     await deleteBookingAdmin(
       parsed.data.id,
-      { userId: current.user.id, role: current.profile.role },
+      { userId: current.user.id, role: current.profile!.role },
     );
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: response.headers });
   } catch (error) {
     log.error("DELETE /api/admin/bookings failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }

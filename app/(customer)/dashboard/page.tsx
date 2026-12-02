@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import CancelBookingButton from "@/components/booking/CancelBookingButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { getPublicSiteSettings } from "@/lib/application/siteSettings.service";
+import { toProfileId } from "@/lib/domain/brand";
 
 type BookingRow = {
   id: string;
@@ -23,9 +24,7 @@ type BookingRow = {
 
 
 export default async function DashboardPage() {
-  const current = await requireCustomer();
-  if (!current) return null;
-  if (!current.user?.id) redirect('/auth/login');
+  const current = await requireCustomer({ mode: "redirect", route: "dashboard.page" });
 
   let bookings: BookingRow[] = [];
   let settings = null;
@@ -33,7 +32,7 @@ export default async function DashboardPage() {
     const [bookingsData, settingsData] = await Promise.all([
       listCustomerBookings({
         userId: current.user.id,
-        customerProfileId: current.profile.id,
+        customerProfileId: toProfileId(current.profile!.id),
       }),
       getPublicSiteSettings(),
     ]);
@@ -41,7 +40,7 @@ export default async function DashboardPage() {
     settings = settingsData;
   } catch (error) {
     logger.error("Dashboard failed to load bookings", error, {
-      profileId: current.profile.id,
+      profileId: current.profile!.id,
       userId: current.user.id,
     });
     return (
@@ -175,7 +174,7 @@ export default async function DashboardPage() {
         />
 
         {/* User summary strip */}
-        <div className="mx-auto max-w-2xl px-4
+        <div className="mx-auto max-w-content px-4
           -mt-6 relative z-10">
           <div className="rounded-2xl bg-white
             shadow-sm border border-slate-100

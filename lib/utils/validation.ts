@@ -1,12 +1,20 @@
 import { z } from "zod";
+import { PASSWORD_POLICY } from "@/lib/domain/validation";
 
 // ---------- Auth Schemas ----------
 
+/**
+ * Shared password field — enforces the single domain password policy
+ * (min length + letter & number) so every schema stays consistent.
+ */
+const passwordField = z
+  .string()
+  .min(PASSWORD_POLICY.minLength, PASSWORD_POLICY.minLengthMessage)
+  .regex(PASSWORD_POLICY.pattern, PASSWORD_POLICY.complexityMessage);
+
 export const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address."),
-  password: z
-    .string()
-    .min(6, "Password must be at least 6 characters long."),
+  password: passwordField,
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -14,13 +22,7 @@ export type LoginInput = z.infer<typeof loginSchema>;
 export const registerSchema = z
   .object({
     email: z.string().email("Please enter a valid email address."),
-    password: z
-      .string()
-      .min(8, "Password must be at least 8 characters long.")
-      .regex(
-        /^(?=.*[A-Za-z])(?=.*\d).+$/,
-        "Password must contain at least one letter and one number."
-      ),
+    password: passwordField,
     confirmPassword: z.string(),
     name: z
       .string()
@@ -50,13 +52,7 @@ export type ResetPasswordRequestInput = z.infer<
 
 export const resetPasswordConfirmSchema = z
   .object({
-    password: z
-      .string()
-      .min(8, "Password must be at least 8 characters long.")
-      .regex(
-        /^(?=.*[A-Za-z])(?=.*\d).+$/,
-        "Password must contain at least one letter and one number."
-      ),
+    password: passwordField,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -67,6 +63,25 @@ export const resetPasswordConfirmSchema = z
 export type ResetPasswordConfirmInput = z.infer<
   typeof resetPasswordConfirmSchema
 >;
+
+/**
+ * Change-password schema — the current password is verified server-side
+ * (Supabase cannot change a password without confirming the current one for
+ * cookie sessions), so it only needs to be present; the new password must
+ * satisfy the shared domain policy.
+ */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required."),
+    newPassword: passwordField,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export const profileUpdateSchema = z.object({
   name: z
@@ -203,7 +218,7 @@ export type AdminTimeSlotDeleteInput = z.infer<typeof adminTimeSlotDeleteSchema>
 
 export const adminBookingStatusSchema = z.object({
   bookingId: z.string().min(1, "Booking ID is required."),
-  status: z.enum(["confirmed", "cancelled", "pending"]),
+  status: z.enum(["confirmed", "cancelled", "pending", "completed", "no_show"]),
 });
 
 export type AdminBookingStatusInput = z.infer<typeof adminBookingStatusSchema>;
@@ -239,4 +254,16 @@ export const serviceImageDeleteSchema = z.object({
 });
 
 export type ServiceImageDeleteInput = z.infer<typeof serviceImageDeleteSchema>;
+
+// ---------- Availability Schema ----------
+
+export const availabilitySchema = z.object({
+  serviceId: z.string().min(1, "Service is required."),
+  therapistId: z.string().min(1, "Therapist is required.").optional(),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format."),
+});
+
+export type AvailabilityInput = z.infer<typeof availabilitySchema>;
 

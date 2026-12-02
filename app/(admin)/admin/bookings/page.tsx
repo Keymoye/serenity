@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { BookingSummary, BookingStatus } from "@/lib/domain/booking.types";
 import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { ConfirmDialog } from "@/components/layout/ConfirmDialog";
-import { pushToast } from "@/components/ui/Toast";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
+import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
 
 type BookingRow = BookingSummary & {
   customer_name?: string | null;
@@ -15,6 +19,7 @@ type BookingRow = BookingSummary & {
 };
 
 export default function AdminBookingsPage() {
+  const pushToast = useToast();
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -30,6 +35,9 @@ export default function AdminBookingsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [viewBooking, setViewBooking] = useState<BookingRow | null>(null);
+  const viewDialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ active: viewBooking !== null, containerRef: viewDialogRef, onEscape: () => setViewBooking(null) });
 
   useEffect(() => {
     let mounted = true;
@@ -129,31 +137,38 @@ export default function AdminBookingsPage() {
 
       <section>
         <div className="mb-3 grid gap-3 sm:grid-cols-4">
-          <div>
-            <label className="block text-xs text-slate-600">Status
-              <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm">
-                <option value="all">All</option>
-                <option value="confirmed">Confirmed</option>
-                <option value="pending">Pending</option>
-                <option value="cancelled">Cancelled</option>
-              </select>
-            </label>
-          </div>
-          <div>
-            <label className="block text-xs text-slate-600">From
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm" />
-            </label>
-          </div>
-          <div>
-            <label className="block text-xs text-slate-600">To
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm" />
-            </label>
-          </div>
-          <div>
-            <label className="block text-xs text-slate-600">Reference
-              <input type="text" placeholder="Search ref" value={searchRef} onChange={(e) => setSearchRef(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1 text-sm" />
-            </label>
-          </div>
+          <Select
+            label="Status"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'confirmed', label: 'Confirmed' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'cancelled', label: 'Cancelled' },
+              { value: 'completed', label: 'Completed' },
+              { value: 'no_show', label: 'No-show' },
+            ]}
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          />
+          <Input
+            label="From"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
+          <Input
+            label="To"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+          <Input
+            label="Reference"
+            type="text"
+            placeholder="Search ref"
+            value={searchRef}
+            onChange={(e) => setSearchRef(e.target.value)}
+          />
         </div>
 
         {loading ? (
@@ -169,13 +184,14 @@ export default function AdminBookingsPage() {
             <p className="text-sm text-slate-600">
               No bookings found.
             </p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-slate-500 mt-1">
               Try adjusting your filters or check
               back when customers start booking.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+          <>
+          <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
             <table className="min-w-full divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                 <tr>
@@ -199,17 +215,29 @@ export default function AdminBookingsPage() {
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <Badge status={b.status ?? 'pending'} />
-                        <select value={b.status ?? 'pending'} onChange={(e) => handleStatusChange(b.id, e.target.value)} disabled={updatingId === b.id} className="ml-2 rounded-md border border-slate-300 px-2 py-1 text-sm">
-                          <option value="confirmed">Confirmed</option>
-                          <option value="pending">Pending</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
+                        <Select
+                          value={b.status ?? 'pending'}
+                          onChange={(e) => handleStatusChange(b.id, e.target.value)}
+                          disabled={updatingId === b.id}
+                          options={[
+                            { value: 'confirmed', label: 'Confirmed' },
+                            { value: 'pending', label: 'Pending' },
+                            { value: 'cancelled', label: 'Cancelled' },
+                            { value: 'completed', label: 'Completed' },
+                            { value: 'no_show', label: 'No-show' },
+                          ]}
+                          className="ml-2"
+                        />
                       </div>
                     </td>
                     <td className="px-3 py-2 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => setViewBooking(b)} className="text-sky-600">View</button>
-                        <button onClick={() => confirmDelete(b.id)} className="text-red-600">Delete</button>
+                        <Button size="sm" variant="ghost" onClick={() => setViewBooking(b)}>
+                          View
+                        </Button>
+                        <Button size="sm" variant="danger" onClick={() => confirmDelete(b.id)}>
+                          Delete
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -217,6 +245,40 @@ export default function AdminBookingsPage() {
               </tbody>
             </table>
           </div>
+
+          <div className="space-y-3 md:hidden">
+            {filtered.map((b) => (
+              <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900 truncate">{b.reference_code ?? b.id}</p>
+                    <p className="text-xs text-slate-700">{b.customer_name ?? '—'} · {b.service_name ?? '—'}</p>
+                    <p className="text-xs text-slate-700">{b.therapist_name ?? '—'} · {b.slot_start ? new Date(b.slot_start).toLocaleString() : '—'}</p>
+                  </div>
+                  <Badge status={b.status ?? 'pending'} />
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <Select
+                    value={b.status ?? 'pending'}
+                    onChange={(e) => handleStatusChange(b.id, e.target.value)}
+                    disabled={updatingId === b.id}
+                    options={[
+                      { value: 'confirmed', label: 'Confirmed' },
+                      { value: 'pending', label: 'Pending' },
+                      { value: 'cancelled', label: 'Cancelled' },
+                      { value: 'completed', label: 'Completed' },
+                      { value: 'no_show', label: 'No-show' },
+                    ]}
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setViewBooking(b)}>View</Button>
+                    <Button size="sm" variant="danger" onClick={() => confirmDelete(b.id)}>Delete</Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
         )}
 
         <ConfirmDialog open={confirmOpen} title="Delete booking" description="Are you sure you want to delete this booking?" onCancel={() => setConfirmOpen(false)} onConfirm={doDelete} />
@@ -228,13 +290,17 @@ export default function AdminBookingsPage() {
             onClick={() => setViewBooking(null)}
           >
             <div
+              ref={viewDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="view-booking-dialog-title"
               className="bg-white rounded-2xl shadow-xl 
                          w-full max-w-md p-6 space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center 
                               justify-between">
-                <h2 className="text-lg font-semibold 
+                <h2 id="view-booking-dialog-title" className="text-lg font-semibold 
                                text-stone-800">
                   Booking Details
                 </h2>
@@ -244,6 +310,7 @@ export default function AdminBookingsPage() {
                              hover:text-stone-600 
                              transition-colors text-xl 
                              leading-none"
+                  aria-label="Close"
                 >
                   ×
                 </button>
@@ -290,15 +357,9 @@ export default function AdminBookingsPage() {
               </dl>
 
               <div className="pt-2">
-                <button
-                  onClick={() => setViewBooking(null)}
-                  className="w-full px-4 py-2 bg-stone-100 
-                             text-stone-700 rounded-lg text-sm 
-                             font-medium hover:bg-stone-200 
-                             transition-colors"
-                >
+                <Button onClick={() => setViewBooking(null)}>
                   Close
-                </button>
+                </Button>
               </div>
             </div>
           </div>

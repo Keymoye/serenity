@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { Button } from "@/components/ui/Button";
 
 interface PageHeroProps {
   title: string;
@@ -15,38 +16,18 @@ export function PageHero({ title, subtitle, ctaLabel, ctaHref, imageSrc }: PageH
   const router = useRouter();
 
   const handleBookingCta = () => {
-    if (!ctaHref?.startsWith('/book')) {
-      // Not a booking CTA, shouldn't reach here
-      return;
-    }
-
-    // Extract serviceId from URL if present
-    const url = new URL(ctaHref, 'http://placeholder');
-    const serviceId = url.searchParams.get('serviceId');
-
-    if (serviceId) {
-      try {
-        sessionStorage.setItem('pendingServiceId', serviceId);
-      } catch (_) {
-        // sessionStorage unavailable; proceed anyway
-      }
-    }
-
-    router.push('/auth/login');
+    if (!ctaHref) return;
+    router.push(ctaHref);
   };
   return (
     <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-50 to-stone-50">
-      <div className="mx-auto max-w-6xl px-4 py-16">
+      <div className="mx-auto max-w-wide px-4 py-16">
         <div className="grid gap-8 md:grid-cols-2">
           <div className="space-y-4">
             <h1 className="font-display text-3xl font-semibold text-spa-charcoal md:text-4xl">{title}</h1>
             {subtitle && <p className="text-sm text-stone-700">{subtitle}</p>}
             {ctaLabel && ctaHref && (
-              ctaHref.startsWith('/book') ? (
-                <button onClick={handleBookingCta} className="inline-flex items-center rounded-full bg-stone-800 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-stone-700">{ctaLabel}</button>
-              ) : (
-                <a href={ctaHref} className="inline-flex items-center rounded-full bg-stone-800 px-5 py-2 text-sm font-medium text-white shadow-sm hover:bg-stone-700">{ctaLabel}</a>
-              )
+              <Button onClick={handleBookingCta}>{ctaLabel}</Button>
             )}
           </div>
           <div className="hidden items-center justify-center md:flex">

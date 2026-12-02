@@ -1,10 +1,15 @@
+import { NextResponse } from "next/server";
 import { InternalError, UnauthorizedError, ValidationError } from "../domain/errors";
+import { validatePassword } from "../domain/validation";
+import type { ProfileId } from "../domain/brand";
 import { createProfileRepository, type ProfileRepository } from "../infra/supabase/profile.repo";
 import { createAuthRepository, type AuthRepository } from "../infra/supabase/auth.repo";
 
 export interface ProfileContext {
   userId: string;
-  profileId: string;
+  profileId: ProfileId;
+  /** The user's email — needed to verify the current password on change. */
+  email: string;
 }
 
 export interface ProfileDependencies {
@@ -42,19 +47,34 @@ export async function updateProfile(
 }
 
 export async function updatePasswordForCurrentUser(
-  input: { password: string },
+  input: { currentPassword: string; newPassword: string },
   context: ProfileContext,
   deps: ProfileDependencies = createDefaultDeps(),
+  response?: NextResponse,
 ): Promise<void> {
   if (!context?.userId) {
     throw new UnauthorizedError("Unauthorized.");
   }
-  if (!input.password || input.password.length < 8) {
-    throw new ValidationError("Password must be at least 8 characters long.");
+
+  const policyError = validatePassword(input.newPassword);
+  if (policyError) {
+    throw new ValidationError(policyError);
   }
+
   try {
-    await deps.authRepo.updatePassword(input.password);
+    // Verify the current password first (Supabase cookie sessions require the
+    // current password to change it). A wrong password surfaces as a generic
+    // 401 so we don't reveal which field failed.
+    try {
+      await deps.authRepo.signInWithPassword(context.email, input.currentPassword, response);
+    } catch {
+      throw new UnauthorizedError("Current password is incorrect.");
+    }
+    await deps.authRepo.updatePassword(input.newPassword, response);
   } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      throw error;
+    }
     throw new InternalError("UPDATE_FAILED", "Unable to update password.", { error });
   }
 }

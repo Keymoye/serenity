@@ -12,6 +12,8 @@ export const BOOKING_STATUS = {
   CONFIRMED: "confirmed",
   PENDING: "pending",
   CANCELLED: "cancelled",
+  COMPLETED: "completed",
+  NO_SHOW: "no_show",
 } as const
 
 /** Booking rules */
@@ -22,6 +24,10 @@ export const MIN_PASSWORD_LENGTH = 8
 /** Rate limiting */
 export const AUTH_RATE_LIMIT_REQUESTS = 10
 export const AUTH_RATE_LIMIT_WINDOW = "15 m"
+
+/** Booking rate limiting — per IP, guards slot lock + confirm */
+export const BOOKING_RATE_LIMIT_REQUESTS = 20
+export const BOOKING_RATE_LIMIT_WINDOW = "15 m"
 
 /** File upload */
 export const MAX_GALLERY_IMAGES = 8

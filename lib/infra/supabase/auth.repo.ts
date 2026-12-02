@@ -1,10 +1,11 @@
 import { getSupabaseServerAuthClient } from "./authClient";
+import type { NextResponse } from "next/server";
 
 export interface AuthRepository {
-  signOut(): Promise<void>;
-  updatePassword(password: string): Promise<void>;
-  setSession(accessToken: string, refreshToken: string): Promise<void>;
-  signInWithPassword(email: string, password: string): Promise<void>;
+  signOut(response?: NextResponse): Promise<void>;
+  updatePassword(password: string, response?: NextResponse): Promise<void>;
+  setSession(accessToken: string, refreshToken: string, response?: NextResponse): Promise<void>;
+  signInWithPassword(email: string, password: string, response?: NextResponse): Promise<void>;
   signUp(email: string, password: string, options?: { data?: Record<string, unknown> }): Promise<{
     requiresEmailConfirmation: boolean;
   }>;
@@ -15,20 +16,20 @@ export interface AuthRepository {
 
 export function createAuthRepository(): AuthRepository {
   return {
-    async signOut() {
-      const supabase = await getSupabaseServerAuthClient();
+    async signOut(response?: NextResponse) {
+      const supabase = await getSupabaseServerAuthClient(response);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
     },
 
-    async updatePassword(password: string) {
-      const supabase = await getSupabaseServerAuthClient();
+    async updatePassword(password: string, response?: NextResponse) {
+      const supabase = await getSupabaseServerAuthClient(response);
       const { error } = await supabase.auth.updateUser({ password });
       if (error) throw error;
     },
 
-    async setSession(accessToken: string, refreshToken: string) {
-      const supabase = await getSupabaseServerAuthClient();
+    async setSession(accessToken: string, refreshToken: string, response?: NextResponse) {
+      const supabase = await getSupabaseServerAuthClient(response);
       const { error } = await supabase.auth.setSession({
         access_token: accessToken,
         refresh_token: refreshToken,
@@ -36,8 +37,8 @@ export function createAuthRepository(): AuthRepository {
       if (error) throw error;
     },
 
-    async signInWithPassword(email: string, password: string) {
-      const supabase = await getSupabaseServerAuthClient();
+    async signInWithPassword(email: string, password: string, response?: NextResponse) {
+      const supabase = await getSupabaseServerAuthClient(response);
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
     },

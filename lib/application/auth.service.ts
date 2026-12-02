@@ -1,4 +1,6 @@
+import { NextResponse } from "next/server";
 import { ValidationError, InternalError } from "../domain/errors";
+import { toProfileId } from "../domain/brand";
 import { createAuthRepository, type AuthRepository } from "../infra/supabase/auth.repo";
 import { createProfileRepository } from "../infra/supabase/profile.repo";
 import { MIN_PASSWORD_LENGTH } from "../config/constants";
@@ -70,6 +72,7 @@ export async function updatePassword(
 export async function confirmPasswordRecovery(
   input: { accessToken: string; refreshToken: string; password: string },
   deps: AuthDependencies = createDefaultDeps(),
+  response?: NextResponse,
 ): Promise<void> {
   if (!input.accessToken || !input.refreshToken) {
     throw new ValidationError(
@@ -80,8 +83,8 @@ export async function confirmPasswordRecovery(
     throw new ValidationError("Password must be at least " + MIN_PASSWORD_LENGTH + " characters long.");
   }
   try {
-    await deps.authRepo.setSession(input.accessToken, input.refreshToken);
-    await deps.authRepo.updatePassword(input.password);
+    await deps.authRepo.setSession(input.accessToken, input.refreshToken, response);
+    await deps.authRepo.updatePassword(input.password, response);
   } catch (error) {
     throw new InternalError(
       "UPDATE_FAILED",
@@ -93,9 +96,10 @@ export async function confirmPasswordRecovery(
 
 export async function logout(
   deps: AuthDependencies = createDefaultDeps(),
+  response?: NextResponse,
 ): Promise<void> {
   try {
-    await deps.authRepo.signOut();
+    await deps.authRepo.signOut(response);
   } catch (error) {
     throw new InternalError("SIGN_OUT_FAILED", "Failed to sign out.", { error });
   }
@@ -147,7 +151,7 @@ export async function ensureOAuthProfile(
     ?? "Guest";
 
   await profileRepo.ensureProfile({
-    id: user.id,
+    id: toProfileId(user.id),
     name,
     role: "customer",
   });

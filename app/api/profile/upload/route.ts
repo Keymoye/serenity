@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { requireCustomer } from "@/lib/infra/supabase/currentUser"
+import { requireCustomer } from "@/lib/services/authService"
 import { createStorageRepository } from "@/lib/infra/supabase/storage.repo"
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper"
+import { mapErrorToResponse } from "@/lib/utils/errorMapper"
 import { logger } from "@/lib/utils/logger"
 import {
   MAX_UPLOAD_SIZE_BYTES,
@@ -14,23 +14,21 @@ export async function POST(
   request: NextRequest
 ) {
   try {
-    const current = await requireCustomer()
+    const response = NextResponse.next();
+    const current = await requireCustomer(undefined, response)
     const formData = await request.formData()
     const file = formData.get("file")
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json(
-        { error: "No file provided.",
-          code: "MISSING_FILE" },
+        { success: false, error: { code: "MISSING_FILE", message: "No file provided." } },
         { status: 400 }
       )
     }
 
     if (file.size > MAX_UPLOAD_SIZE_BYTES) {
       return NextResponse.json(
-        { error:
-          "File too large. Maximum 2MB.",
-          code: "FILE_TOO_LARGE" },
+        { success: false, error: { code: "FILE_TOO_LARGE", message: "File too large. Maximum 2MB." } },
         { status: 400 }
       )
     }
@@ -40,8 +38,7 @@ export async function POST(
         ALLOWED_IMAGE_TYPES[number]
     )) {
       return NextResponse.json(
-        { error: "Invalid file type.",
-          code: "INVALID_TYPE" },
+        { success: false, error: { code: "INVALID_TYPE", message: "Invalid file type." } },
         { status: 400 }
       )
     }
@@ -66,13 +63,13 @@ export async function POST(
     return NextResponse.json(
       { url, filename,
         bucket: AVATAR_BUCKET },
-      { status: 201 }
+      { status: 201, headers: response.headers }
     )
   } catch (error) {
     logger.error(
       "Avatar upload failed", error)
     const { status, body } =
-      mapErrorToLegacyHttp(error)
+      mapErrorToResponse(error)
     return NextResponse.json(
       body, { status })
   }

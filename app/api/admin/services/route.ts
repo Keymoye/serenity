@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse, NextRequest } from "next/server";
 import { logger } from "@/lib/utils/logger";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
-import { requireAdmin } from "@/lib/infra/supabase/currentUser";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
+import { requireAdmin } from "@/lib/services/authService";
 import {
   createServiceAdmin,
   updateServiceAdmin,
@@ -21,24 +21,25 @@ export async function GET(request: NextRequest) {
   const log = logger.withContext({ correlationId, route: "admin.services.GET" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
     const url = new URL(request.url);
 
     // If ?forAssignment=true return all therapists list
     if (url.searchParams.get('forAssignment') === 'true') {
       const therapists = await listAllTherapistsForAssignment(
-        { userId: current.user.id, role: current.profile.role }
+        { userId: current.user.id, role: current.profile!.role }
       );
-      return NextResponse.json({ therapists });
+      return NextResponse.json({ therapists }, { headers: response.headers });
     }
 
     // Otherwise existing list behaviour
     const serviceRepo = createServiceRepository();
     const items = await serviceRepo.listAllServicesWithFirstImage();
-    return NextResponse.json(items);
+    return NextResponse.json(items, { headers: response.headers });
   } catch (error) {
     log.error("GET /api/admin/services failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -48,33 +49,34 @@ export async function POST(req: Request) {
   const log = logger.withContext({ correlationId, route: "admin.services.POST" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     const body = await req.json();
     const parsed = adminServiceSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid input.", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
         { status: 400 },
       );
     }
     const created = await createServiceAdmin(
       parsed.data,
-      { userId: current.user.id, role: current.profile.role },
+      { userId: current.user.id, role: current.profile!.role },
     );
 
     if (parsed.data.therapistIds !== undefined) {
       await assignTherapistsToServiceAdmin(
         created.id,
         parsed.data.therapistIds,
-        { userId: current.user.id, role: current.profile.role }
+        { userId: current.user.id, role: current.profile!.role }
       );
     }
 
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json(created, { status: 201, headers: response.headers });
   } catch (error: unknown) {
     log.error("POST /api/admin/services failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -84,34 +86,35 @@ export async function PUT(req: Request) {
   const log = logger.withContext({ correlationId, route: "admin.services.PUT" });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     const body = await req.json();
     const parsed = adminServiceUpdateSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid input.", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
         { status: 400 },
       );
     }
     const updated = await updateServiceAdmin(
       parsed.data.id,
       parsed.data,
-      { userId: current.user.id, role: current.profile.role },
+      { userId: current.user.id, role: current.profile!.role },
     );
 
     if (parsed.data.therapistIds !== undefined) {
       await assignTherapistsToServiceAdmin(
         parsed.data.id,
         parsed.data.therapistIds,
-        { userId: current.user.id, role: current.profile.role }
+        { userId: current.user.id, role: current.profile!.role }
       );
     }
 
-    return NextResponse.json(updated);
+    return NextResponse.json(updated, { headers: response.headers });
   } catch (error: unknown) {
     log.error("PUT /api/admin/services failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -124,25 +127,26 @@ export async function DELETE(req: Request) {
   });
 
   try {
-    const current = await requireAdmin();
+    const response = NextResponse.next();
+    const current = await requireAdmin(undefined, response);
 
     const url = new URL(req.url);
     const id = url.searchParams.get("id");
     if (!id) {
       return NextResponse.json(
-        { error: "Missing id", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Missing id" } },
         { status: 400 },
       );
     }
 
     await deleteServiceAdmin(
       id,
-      { userId: current.user.id, role: current.profile.role },
+      { userId: current.user.id, role: current.profile!.role },
     );
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true }, { headers: response.headers });
   } catch (error: unknown) {
     log.error("DELETE /api/admin/services failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }

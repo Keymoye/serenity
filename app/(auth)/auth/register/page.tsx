@@ -7,6 +7,7 @@ import {
   type RegisterInput,
 } from "@/lib/utils/validation";
 import { postJson, useApi } from "@/lib/utils/api";
+import { resolveSafeRedirectPath } from "@/lib/utils/safeRedirect";
 import { SectionWrapper } from "@/components/layout/SectionWrapper";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -66,8 +67,31 @@ export default function RegisterPage() {
         return;
       }
       const params = new URLSearchParams(window.location.search);
-      const next = params.get("next");
-      router.push(next || "/dashboard");
+      // Same guard as login (F-012): blocks "//evil.com", "\evil.com"
+      // and control-character smuggling, not just a naive startsWith("/").
+      let redirectPath = resolveSafeRedirectPath(params.get("next"));
+
+      if (redirectPath === "/dashboard" || !redirectPath) {
+        try {
+          const bookingCtx = sessionStorage.getItem("serenity:booking:context");
+          if (bookingCtx) {
+            sessionStorage.removeItem("serenity:booking:context");
+            redirectPath = "/book";
+          } else {
+            const pendingId = sessionStorage.getItem("pendingServiceId");
+            if (pendingId) {
+              sessionStorage.removeItem("pendingServiceId");
+              redirectPath = `/book?serviceId=${pendingId}`;
+            } else {
+              redirectPath = "/dashboard";
+            }
+          }
+        } catch {
+          redirectPath = "/dashboard";
+        }
+      }
+
+      router.push(redirectPath);
     }
   };
 
@@ -161,4 +185,3 @@ export default function RegisterPage() {
     </SectionWrapper>
   );
 }
-

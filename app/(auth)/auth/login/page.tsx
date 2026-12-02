@@ -1,14 +1,16 @@
-"use client";
-
-import { useState, Suspense } from "react";
-import { loginSchema } from "@/lib/utils/validation";
-import type { LoginInput } from "@/lib/utils/validation";
-import { postJson, useApi } from "@/lib/utils/api";
-import { SectionWrapper } from "@/components/layout/SectionWrapper";
-import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { OAuthButtons } from "@/components/auth/OAuthButtons";
+"use client"
+import { useState, Suspense } from "react"
+import { useRouter } from "next/navigation"
+import { loginSchema } from "@/lib/utils/validation"
+import type { LoginInput } from "@/lib/utils/validation"
+import { postJson, useApi } from "@/lib/utils/api"
+import { resolveSafeRedirectPath } from "@/lib/utils/safeRedirect"
+import { broadcastSignIn } from "@/lib/utils/authSync"
+import { SectionWrapper } from "@/components/layout/SectionWrapper"
+import { Card } from "@/components/ui/Card"
+import { Input } from "@/components/ui/Input"
+import { Button } from "@/components/ui/Button"
+import { OAuthButtons } from "@/components/auth/OAuthButtons"
 
 const INITIAL_VALUES: LoginInput = {
   email: "",
@@ -16,6 +18,7 @@ const INITIAL_VALUES: LoginInput = {
 };
 
 function LoginContent() {
+  const router = useRouter();
   const { loading, error, call, setError } = useApi();
   
   // Tab state
@@ -47,6 +50,10 @@ function LoginContent() {
     );
 
     if (success !== null) {
+      // Notify other open tabs that the user has signed in so they can
+      // refresh their server components and show authenticated UI.
+      broadcastSignIn();
+
       setMagicLinkSent(true);
       setMagicLinkEmail("");
     }
@@ -58,47 +65,60 @@ function LoginContent() {
 
     const parsed = loginSchema.safeParse(values);
     if (!parsed.success) {
-      const errs: Record<string, string> = {}
+      const errs: Record<string, string> = {};
       parsed.error.issues.forEach((issue) => {
-        const field = issue.path[0] as string
-        if (field) errs[field] = issue.message
-      })
-      setFieldErrors(errs)
+        const field = issue.path[0] as string;
+        if (field) errs[field] = issue.message;
+      });
+      setFieldErrors(errs);
       setError(parsed.error.issues[0]?.message || "Invalid input.");
       return;
     }
-    setFieldErrors({})
+    setFieldErrors({});
 
     const success = await call(async () =>
       postJson("/api/auth/login", parsed.data)
     );
 
     if (success !== null) {
+      // Notify other open tabs that the user has signed in so they can
+      // refresh their server components and show authenticated UI.
+      broadcastSignIn();
+
       const params = new URLSearchParams(window.location.search);
       const next = params.get("next");
-      
-      let redirectPath = "/dashboard";
 
-      if (next) {
-        const decoded = decodeURIComponent(next);
-        if (decoded.includes("serviceId=")) {
-          redirectPath = decoded;
-        }
-      }
+      // URLSearchParams already decodes `next`. Only accept root-relative
+      // internal paths (see isSafeRedirectPath) — this prevents open
+      // redirects via absolute or protocol-relative URLs.
+      let redirectPath = resolveSafeRedirectPath(next, "/dashboard");
 
       if (redirectPath === "/dashboard") {
         try {
-          const pendingId = sessionStorage.getItem("pendingServiceId");
-          if (pendingId) {
-            sessionStorage.removeItem("pendingServiceId");
-            redirectPath = `/book?serviceId=${pendingId}`;
+          // Restore a full in-progress booking context (service, therapist,
+          // date, time slot, notes) so the customer returns to the same
+          // booking step after authenticating.
+          const bookingCtx = sessionStorage.getItem("serenity:booking:context");
+          if (bookingCtx) {
+            sessionStorage.removeItem("serenity:booking:context");
+            redirectPath = "/book";
+          } else {
+            // Backward-compat: legacy pendingServiceId key.
+            const pendingId = sessionStorage.getItem("pendingServiceId");
+            if (pendingId) {
+              sessionStorage.removeItem("pendingServiceId");
+              redirectPath = `/book?serviceId=${pendingId}`;
+            }
           }
         } catch {
           // sessionStorage unavailable
         }
       }
 
-      window.location.href = redirectPath;
+      // SPA navigation (F-023): push the client route and refresh server
+      // components so the navbar/user state reflects the new session without
+      // a full page reload.
+      router.push(redirectPath);
     }
   };
 
@@ -126,11 +146,7 @@ function LoginContent() {
                 setError(null);
                 setMagicLinkSent(false);
               }}
-              className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "magic-link"
-                  ? "border-sky-600 text-sky-600"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
+              className={activeTab === "magic-link" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900"}
             >
               Magic Link
             </button>
@@ -139,11 +155,7 @@ function LoginContent() {
                 setActiveTab("password");
                 setError(null);
               }}
-              className={`px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "password"
-                  ? "border-sky-600 text-sky-600"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
+              className={activeTab === "password" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900"}
             >
               Password
             </button>
@@ -165,8 +177,8 @@ function LoginContent() {
                     autoComplete="email"
                     value={magicLinkEmail}
                     onChange={(e) => {
-                      setMagicLinkEmail(e.target.value)
-                      if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }))
+                      setMagicLinkEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors(prev => ({ ...prev, email: '' }));
                     }}
                     required
                     error={fieldErrors.email}
@@ -196,6 +208,7 @@ function LoginContent() {
                 onChange={handleChange("email")}
                 required
                 error={fieldErrors.email}
+                aria-describedby={fieldErrors.email ? "email-error" : undefined}
               />
 
               <Input
@@ -206,7 +219,8 @@ function LoginContent() {
                 value={values.password}
                 onChange={handleChange("password")}
                 required
-                error={fieldErrors.password}
+                error={fieldErrors.path ? "password-error" : undefined}
+                aria-describedby={fieldErrors.path ? "password-error" : undefined}
               />
 
               <Button type="submit" variant="primary" loading={loading} className="w-full">
@@ -227,6 +241,7 @@ function LoginContent() {
       </div>
     </SectionWrapper>
   );
+
 }
 
 export default function LoginPage() {
@@ -236,4 +251,3 @@ export default function LoginPage() {
     </Suspense>
   );
 }
-

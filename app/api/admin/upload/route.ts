@@ -1,8 +1,8 @@
 import { randomUUID } from "crypto";
 import { NextResponse, NextRequest } from "next/server";
 import { logger } from "@/lib/utils/logger";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
-import { requireAdmin } from "@/lib/infra/supabase/currentUser";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
+import { requireAdmin } from "@/lib/services/authService";
 import { createStorageRepository } from "@/lib/infra/supabase/storage.repo";
 import {
   UploadBucket,
@@ -17,15 +17,8 @@ export async function POST(request: Request) {
   const log = logger.withContext({ correlationId, route: "admin.upload.POST" });
 
   try {
-    const current = await requireAdmin();
-
-    // only admin may upload
-    if (current.profile.role !== "admin") {
-      return NextResponse.json(
-        { error: "Forbidden.", code: "FORBIDDEN" },
-        { status: 403 },
-      );
-    }
+    const response = NextResponse.next();
+    const current = await requireAdmin({ mode: "throw", route: "admin.upload.POST" }, response);
 
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
@@ -36,45 +29,42 @@ export async function POST(request: Request) {
     const bucketParsed = adminUploadSchema.safeParse({ bucket });
     if (!bucketParsed.success) {
       return NextResponse.json(
-        { error: "Invalid or missing bucket", code: "INVALID_BUCKET" },
+        { success: false, error: { code: "INVALID_BUCKET", message: "Invalid or missing bucket" } },
         { status: 400 },
       );
     }
 
     if (!UPLOAD_BUCKETS.includes(bucketParsed.data.bucket as UploadBucket)) {
       return NextResponse.json(
-        { error: "Invalid bucket", code: "INVALID_BUCKET" },
+        { success: false, error: { code: "INVALID_BUCKET", message: "Invalid bucket" } },
         { status: 400 },
       );
     }
 
     if (!file) {
       return NextResponse.json(
-        { error: "No file provided", code: "MISSING_FILE" },
+        { success: false, error: { code: "MISSING_FILE", message: "No file provided" } },
         { status: 400 },
       );
     }
 
     if (file.size > MAX_UPLOAD_SIZE_BYTES) {
       return NextResponse.json(
-        { error: "File too large. Maximum size is 2MB", code: "FILE_TOO_LARGE" },
+        { success: false, error: { code: "FILE_TOO_LARGE", message: "File too large. Maximum size is 2MB" } },
         { status: 400 },
       );
     }
 
     if (!ALLOWED_IMAGE_TYPES.includes(file.type as "image/jpeg" | "image/png" | "image/webp" | "image/gif")) {
       return NextResponse.json(
-        {
-          error: "Invalid file type. Allowed: JPEG, PNG, WebP, GIF",
-          code: "INVALID_TYPE",
-        },
+        { success: false, error: { code: "INVALID_TYPE", message: "Invalid file type. Allowed: JPEG, PNG, WebP, GIF" } },
         { status: 400 },
       );
     }
 
     if (!entityId || entityId.trim() === "") {
       return NextResponse.json(
-        { error: "Missing entityId", code: "MISSING_ENTITY_ID" },
+        { success: false, error: { code: "MISSING_ENTITY_ID", message: "Missing entityId" } },
         { status: 400 },
       );
     }
@@ -92,10 +82,10 @@ export async function POST(request: Request) {
       file.type,
     );
 
-    return NextResponse.json({ url, filename, bucket: bucketParsed.data.bucket }, { status: 201 });
+    return NextResponse.json({ url, filename, bucket: bucketParsed.data.bucket }, { status: 201, headers: response.headers });
   } catch (error) {
     log.error("POST /api/admin/upload failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
@@ -103,25 +93,14 @@ export async function POST(request: Request) {
 export async function DELETE(request: NextRequest) {
   try {
     // Auth + admin check (same pattern as POST)
-    const current = await requireAdmin()
-    if (!current) {
-      return NextResponse.json(
-        { error: "Unauthorized.", code: "UNAUTHENTICATED" },
-        { status: 401 }
-      )
-    }
-    if (current.profile.role !== "admin") {
-      return NextResponse.json(
-        { error: "Forbidden.", code: "FORBIDDEN" },
-        { status: 403 }
-      )
-    }
+    const response = NextResponse.next();
+    const current = await requireAdmin({ mode: "throw", route: "admin.upload.DELETE" }, response)
 
     const body = await request.json()
     const parsed = adminUploadDeleteSchema.safeParse(body)
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid input.", code: "VALIDATION_ERROR" },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
         { status: 400 }
       )
     }
@@ -132,10 +111,10 @@ export async function DELETE(request: NextRequest) {
     const filename = urlParts[urlParts.length - 1]
     await storageRepo.deleteFile(parsed.data.bucket, filename)
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({ success: true }, { headers: response.headers })
 
   } catch (error) {
-    const { status, body } = mapErrorToLegacyHttp(error)
+    const { status, body } = mapErrorToResponse(error)
     return NextResponse.json(body, { status })
   }
 }
