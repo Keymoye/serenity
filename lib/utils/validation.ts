@@ -216,6 +216,27 @@ export const adminTimeSlotDeleteSchema = z.object({
 
 export type AdminTimeSlotDeleteInput = z.infer<typeof adminTimeSlotDeleteSchema>;
 
+/**
+ * Admin time-slot update (atomic PUT). All fields optional to support
+ * partial updates, but at least one must be present. Times are validated
+ * as ISO 8601 datetimes (the schedule UI sends `Date.toISOString()`), so
+ * malformed payloads fail fast with a 400 instead of a DB error.
+ */
+export const adminTimeSlotUpdateSchema = z
+  .object({
+    id: z.string().uuid(),
+    therapistId: z.string().min(1, "Therapist is required.").optional(),
+    start_time: z.string().datetime().optional(),
+    end_time: z.string().datetime().optional(),
+  })
+  .refine(
+    (v) =>
+      v.therapistId !== undefined || v.start_time !== undefined || v.end_time !== undefined,
+    { message: "No fields to update." },
+  );
+
+export type AdminTimeSlotUpdateInput = z.infer<typeof adminTimeSlotUpdateSchema>;
+
 export const adminBookingStatusSchema = z.object({
   bookingId: z.string().min(1, "Booking ID is required."),
   status: z.enum(["confirmed", "cancelled", "pending", "completed", "no_show"]),

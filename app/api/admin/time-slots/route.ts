@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { logger } from "@/lib/utils/logger";
 import { mapErrorToResponse } from "@/lib/utils/errorMapper";
 import { requireAdmin } from "@/lib/services/authService";
-import { adminTimeSlotCreateSchema, adminTimeSlotDeleteSchema } from "@/lib/utils/validation";
+import { adminTimeSlotCreateSchema, adminTimeSlotDeleteSchema, adminTimeSlotUpdateSchema } from "@/lib/utils/validation";
 import { listTimeSlotsAdmin, createTimeSlotAdmin, updateTimeSlotAdmin, deleteTimeSlotAdmin } from "@/lib/application/admin.service";
 
 export async function GET() {
@@ -100,21 +100,16 @@ export async function PUT(req: Request) {
     const current = await requireAdmin(undefined, response);
 
     const body = await req.json();
-    const id = body?.id;
-    if (!id || typeof id !== "string") {
+    const parsed = adminTimeSlotUpdateSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Missing time slot id" } },
+        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
         { status: 400 },
       );
     }
 
     await updateTimeSlotAdmin(
-      {
-        id,
-        therapistId: body?.therapistId,
-        start_time: body?.start_time,
-        end_time: body?.end_time,
-      },
+      parsed.data,
       { userId: current.user.id, role: current.profile!.role },
     );
     return NextResponse.json({ success: true }, { headers: response.headers });

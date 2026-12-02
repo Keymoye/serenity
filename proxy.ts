@@ -16,7 +16,7 @@ function isAdminRoute(pathname: string): boolean {
   return pathname === ADMIN_PREFIX || pathname.startsWith(`${ADMIN_PREFIX}/`);
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   const pathname = url.pathname;
 
@@ -37,7 +37,7 @@ export async function middleware(req: NextRequest) {
     const { data: { user }, error: userError } = await authClient.auth.getUser();
 
     if (userError) {
-      logger.error("Failed to read Supabase user in middleware", userError, {
+      logger.error("Failed to read Supabase user in proxy", userError, {
         pathname,
       });
     }
@@ -46,7 +46,7 @@ export async function middleware(req: NextRequest) {
       // Both customer and admin routes require an authenticated session.
       // Role enforcement is deliberately NOT done here: the admin role check
       // lives in the guard facade (requireAdmin) in the Node runtime, so the
-      // edge middleware stays a cheap session gate with no extra DB round-trip.
+      // edge proxy stays a cheap session gate with no extra DB round-trip.
       const next = encodeURIComponent(pathname + url.search);
       url.pathname = "/auth/login";
       url.search = `?next=${next}`;
@@ -55,8 +55,8 @@ export async function middleware(req: NextRequest) {
 
     return res;
   } catch (error) {
-    logger.error("Unexpected error in middleware", error, { pathname });
-    // On unexpected middleware failure, prefer to fail closed for protected routes.
+    logger.error("Unexpected error in proxy", error, { pathname });
+    // On unexpected proxy failure, prefer to fail closed for protected routes.
     const isProtected = isCustomerRoute(pathname) || isAdminRoute(pathname);
 
     if (isProtected) {

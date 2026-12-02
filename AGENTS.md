@@ -2,7 +2,8 @@
 
 ## How to run
 - Dev: `npm run dev` (Next.js + Turbopack on http://127.0.0.1:3000)
-- Build: `npm run build` · Typecheck: `npm run typecheck` (`tsc --noEmit`) · Tests: `CI=1 npm test` (vitest, 12 files / 115 tests)
+- Build: `npm run build` · Typecheck: `npm run typecheck` (`tsc --noEmit`) · Tests: `CI=1 npm test` (vitest, 14 files / 124 tests)
+- **Next.js 16 proxy**: the session gate is `proxy.ts` (renamed from `middleware.ts` — Next 16 deprecated the middleware convention). It is a cheap session gate only; role enforcement is server-side in `requireAdmin`/`requireCustomer` (`lib/services/authService.ts`). Never move role checks into the proxy.
 
 ## Design system (Phase A of docs/FRONTEND_AUDIT.md, implemented)
 - Tailwind v4 is loaded via `@import "tailwindcss"` in `app/globals.css`; the JS `tailwind.config.ts` is NOT loaded. Custom tokens live in a `@theme` block in `app/globals.css` (brand/spa/accent/success/danger colors + fonts incl. `font-display`). Acceptance: `.bg-brand-500`, `.bg-spa-cream`, `.font-display` are present in built CSS.

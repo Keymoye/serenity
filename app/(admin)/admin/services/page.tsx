@@ -50,20 +50,14 @@ export default function AdminServicesPage() {
 
   const handleToggleActive = async (service: ServiceRow) => {
     try {
-        try {
-        await apiFetch("/api/admin/services", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: service.id, is_active: !service.is_active, name: service.name, category: service.category, duration_minutes: service.duration_minutes, price: service.price }),
-        });
-        await loadServices();
-      } catch (err) {
-        logger.error("Failed to toggle service active", err, { serviceId: service.id });
-      }
-    } catch (error) {
-      logger.error("Unexpected error toggling service active", error, {
-        serviceId: service.id,
+      await apiFetch("/api/admin/services", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: service.id, is_active: !service.is_active, name: service.name, category: service.category, duration_minutes: service.duration_minutes, price: service.price }),
       });
+      await loadServices();
+    } catch (err) {
+      logger.error("Failed to toggle service active", err, { serviceId: service.id });
     }
   };
 
