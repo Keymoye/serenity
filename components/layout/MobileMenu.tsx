@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { LogoutButton } from "./LogoutButton"
+import { useFocusTrap } from "@/components/ui/useFocusTrap"
 
 interface MobileMenuProps {
   isLoggedIn: boolean
@@ -16,6 +17,9 @@ export function MobileMenu({
 }: MobileMenuProps) {
   const [open, setOpen] = useState(false)
   const pathname = usePathname()
+  const drawerRef = useRef<HTMLDivElement>(null)
+
+  useFocusTrap({ active: open, containerRef: drawerRef, onEscape: () => setOpen(false) })
 
   const navLinks = [
     { href: "/services", label: "Services" },
@@ -32,6 +36,7 @@ export function MobileMenu({
                    hover:text-stone-900 
                    transition-colors"
         aria-label="Toggle menu"
+        aria-expanded={open}
       >
         {open ? (
           // X icon
@@ -65,7 +70,12 @@ export function MobileMenu({
 
       {/* Drawer */}
       {open && (
-        <div className="fixed top-0 right-0 z-50 
+        <div
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Main menu"
+          className="fixed top-0 right-0 z-50 
                         h-full w-72 bg-white shadow-xl 
                         flex flex-col">
           {/* Header */}
@@ -78,8 +88,9 @@ export function MobileMenu({
             </span>
             <button
               onClick={() => setOpen(false)}
-              className="p-2 text-stone-400 
+              className="p-2 text-slate-500 
                          hover:text-stone-600"
+              aria-label="Close menu"
             >
               <svg width="20" height="20" 
                    viewBox="0 0 24 24" fill="none"

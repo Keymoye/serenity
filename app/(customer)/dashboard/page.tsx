@@ -6,11 +6,12 @@ import { listCustomerBookings } from "@/lib/application/booking.service";
 import Link from "next/link";
 import { PageHero } from "@/components/layout/PageHero";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Badge } from "@/components/ui/Badge";
+import { Badge, type BadgeProps } from "@/components/ui/Badge";
 import CancelBookingButton from "@/components/booking/CancelBookingButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { getPublicSiteSettings } from "@/lib/application/siteSettings.service";
 import { toProfileId } from "@/lib/domain/brand";
+import { formatDate, formatTime } from "@/lib/utils/format";
 
 type BookingRow = {
   id: string;
@@ -74,7 +75,10 @@ export default async function DashboardPage() {
     }
   }
 
-  const renderStatusBadge = (status: string) => <Badge status={status === 'confirmed' ? 'confirmed' : status === 'pending' ? 'pending' : status === 'cancelled' ? 'cancelled' : 'available'} />;
+  const renderStatusBadge = (status: string) => {
+    const validStatus: BadgeProps['status'] = status === 'confirmed' ? 'confirmed' : status === 'pending' ? 'pending' : status === 'cancelled' ? 'cancelled' : status === 'completed' ? 'completed' : status === 'no_show' ? 'no_show' : 'available';
+    return <Badge status={validStatus} />;
+  };
 
   const renderList = (items: BookingRow[]) => {
     if (items.length === 0) {
@@ -107,13 +111,10 @@ export default async function DashboardPage() {
                     : "Therapist TBA"}
                 </p>
                 {start && (
-                  <p className="text-xs text-slate-600">
-                    {start.toLocaleDateString()} ·{" "}
-                    {start.toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </p>
+<p className="text-xs text-slate-600">
+  {formatDate(start.toISOString())} · {" "}
+  {formatTime(start.toISOString())}
+</p>
                 )}
                 {booking.reference_code && (
                   <p className="text-xs text-slate-500">
@@ -190,25 +191,17 @@ export default async function DashboardPage() {
                 text-slate-900 truncate">
                 {current.profile?.name ?? 'Guest'}
               </p>
-              <p className="text-xs text-slate-500
-                mt-0.5">
-                {upcomingCount} upcoming
-                {lastVisit
-                  ? ` · Last visit ${
-                        new Date(lastVisit)
-                          .toLocaleDateString(
-                            'en-KE',
-                            { day: 'numeric',
-                              month: 'short',
-                              year: 'numeric' }
-                          )
-                      }`
-                  : ''
-                  }
-                  {' · '}
-                  {total} total booking
-                  {total !== 1 ? 's' : ''}
-              </p>
+<p className="text-xs text-slate-500
+  mt-0.5">
+  {upcomingCount} upcoming
+  {lastVisit
+    ? ` · Last visit ${formatDate(lastVisit.toISOString())}`
+    : ''
+  }
+  {' · '}
+  {total} total booking
+  {total !== 1 ? 's' : ''}
+</p>
             </div>
           </div>
         </div>

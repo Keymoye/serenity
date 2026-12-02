@@ -22,6 +22,7 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
   return (
     <a
       href={href}
+      aria-label={`Book ${name}`}
       className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="relative h-40 w-full bg-slate-100">
@@ -37,7 +38,7 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
           </div>
         ) : (
           <div 
-            className="flex h-full w-full items-center justify-center text-xs text-slate-400"
+            className="flex h-full w-full items-center justify-center text-xs text-slate-500"
             role="img"
             aria-label={`No image available for ${name}`}
           >
@@ -71,12 +72,9 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
           )}
         </div>
 
-        <button
-          type="button"
-          className="mt-2 inline-flex items-center justify-center rounded-full bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-700"
-        >
+        <span className="mt-2 inline-flex items-center justify-center rounded-full bg-sky-600 px-3 py-1 text-xs font-medium text-white">
           Book now
-        </button>
+        </span>
       </div>
     </a>
   );

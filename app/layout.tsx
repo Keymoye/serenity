@@ -32,6 +32,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased bg-spa-cream text-slate-900`}>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-sky-600 focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:outline-none focus:ring-2 focus:ring-sky-400"
+        >
+          Skip to main content
+        </a>
         <ToastProvider>
           <QueryProvider>
             {/* Auth is resolved in a nested server component (F-008): the root
@@ -45,7 +51,7 @@ export default function RootLayout({
                 this tab redirects to login so stale auth state can't persist. */}
             <CrossTabAuthSync />
 
-            <main className="mx-auto min-h-screen max-w-wide px-4 py-6">{children}</main>
+            <main id="main-content" className="mx-auto min-h-screen max-w-wide px-4 py-6">{children}</main>
 
             <SpaFooter />
           </QueryProvider>

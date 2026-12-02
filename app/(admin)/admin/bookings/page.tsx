@@ -306,7 +306,7 @@ export default function AdminBookingsPage() {
                 </h2>
                 <button
                   onClick={() => setViewBooking(null)}
-                  className="text-stone-400 
+                  className="text-slate-500 
                              hover:text-stone-600 
                              transition-colors text-xl 
                              leading-none"

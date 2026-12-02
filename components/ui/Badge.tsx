@@ -1,4 +1,4 @@
-interface BadgeProps {
+export interface BadgeProps {
   status: 'confirmed' | 'pending' | 'cancelled' | 'completed' | 'no_show' | 'available';
   className?: string;
 }

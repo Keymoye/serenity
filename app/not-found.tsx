@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <SectionWrapper>
       <div className="flex flex-col items-center
-                      justify-center py-24
+                      justify-center py-12 sm:py-24
                       text-center space-y-4">
         <h1 className="text-4xl font-semibold
                        text-slate-900">404</h1>

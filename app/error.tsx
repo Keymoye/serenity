@@ -17,7 +17,7 @@ export default function Error({
   return (
     <SectionWrapper>
       <div className="flex flex-col items-center
-                      justify-center py-24
+                      justify-center py-12 sm:py-24
                       text-center space-y-4">
         <h1 className="text-2xl font-semibold
                        text-slate-900">

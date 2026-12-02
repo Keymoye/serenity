@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useState } from "react"
+import { useState, useRef } from "react"
+import { useFocusTrap } from "@/components/ui/useFocusTrap"
 
 const NAV_ITEMS = [
   {
@@ -96,8 +97,8 @@ const NAV_ITEMS = [
            strokeLinecap="round">
         <circle cx="12" cy="12" r="3"/>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2
-                 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0
-                 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0
+                 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0
+                 -1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0
                  0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65
                  1.65 0 0 0-1.82.33l-.06.06a2 2 0 0
                  1-2.83-2.83l.06-.06A1.65 1.65 0 0 0
@@ -129,7 +130,7 @@ function NavLinks({ pathname, setMobileOpen }: { pathname: string; setMobileOpen
           key={item.href}
           href={item.href}
           onClick={() => setMobileOpen(false)}
-          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive(item.href) ? "bg-stone-800 text-white" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"}`}
+          className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${isActive(item.href) ? "bg-sky-600 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
         >
           {item.icon}
           {item.label}
@@ -142,21 +143,25 @@ function NavLinks({ pathname, setMobileOpen }: { pathname: string; setMobileOpen
 export function AdminSidebar() {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
+  const drawerRef = useRef<HTMLDivElement>(null)
+
+  useFocusTrap({ active: mobileOpen, containerRef: drawerRef, onEscape: () => setMobileOpen(false) })
 
   return (
     <>
       {/* Mobile header bar */}
       <div className="md:hidden flex items-center 
                       justify-between px-4 py-3 
-                      bg-white border-b border-stone-200">
-        <span className="font-semibold text-stone-800">
+                      bg-white border-b border-slate-200">
+        <span className="font-semibold text-slate-800">
           Admin
         </span>
         <button
           onClick={() => setMobileOpen(true)}
-          className="p-2 text-stone-600 
-                     hover:text-stone-900"
+          className="p-2 text-slate-600 
+                     hover:text-slate-900"
           aria-label="Open menu"
+          aria-expanded={mobileOpen}
         >
           <svg width="22" height="22" 
                viewBox="0 0 24 24" fill="none"
@@ -172,20 +177,20 @@ export function AdminSidebar() {
       {/* Desktop sidebar */}
       <aside className="hidden md:flex md:flex-col 
                         w-56 min-h-screen bg-white 
-                        border-r border-stone-200 
+                        border-r border-slate-200 
                         flex-shrink-0">
-        <div className="p-4 border-b border-stone-100">
-          <span className="font-semibold text-stone-800">
+        <div className="p-4 border-b border-slate-100">
+          <span className="font-semibold text-slate-800">
             Admin Panel
           </span>
         </div>
         <NavLinks pathname={pathname} setMobileOpen={setMobileOpen} />
-        <div className="p-3 border-t border-stone-100">
+        <div className="p-3 border-t border-slate-100">
           <Link
             href="/"
             className="flex items-center gap-3 px-3 
                        py-2.5 text-sm font-medium 
-                       text-stone-500 hover:text-stone-700 
+                       text-slate-500 hover:text-slate-700 
                        transition-colors"
           >
             ← Back to site
@@ -204,21 +209,27 @@ export function AdminSidebar() {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div className="fixed top-0 left-0 z-50 
+        <div
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Admin navigation"
+          className="fixed top-0 left-0 z-50 
                         h-full w-64 bg-white 
                         shadow-xl flex flex-col 
                         md:hidden">
           <div className="flex items-center 
                           justify-between p-4 
-                          border-b border-stone-100">
+                          border-b border-slate-100">
             <span className="font-semibold 
-                             text-stone-800">
+                             text-slate-800">
               Admin Panel
             </span>
             <button
               onClick={() => setMobileOpen(false)}
-              className="p-2 text-stone-400 
-                         hover:text-stone-600"
+              className="p-2 text-slate-500 
+                         hover:text-slate-700"
+              aria-label="Close navigation"
             >
               <svg width="20" height="20"
                    viewBox="0 0 24 24" fill="none"
@@ -230,13 +241,13 @@ export function AdminSidebar() {
             </button>
           </div>
           <NavLinks pathname={pathname} setMobileOpen={setMobileOpen} />
-          <div className="p-3 border-t border-stone-100">
+          <div className="p-3 border-t border-slate-100">
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-3 px-3 
                          py-2.5 text-sm font-medium 
-                         text-stone-500 hover:text-stone-700"
+                         text-slate-500 hover:text-slate-700"
             >
               ← Back to site
             </Link>

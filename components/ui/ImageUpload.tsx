@@ -170,7 +170,8 @@ export function ImageUpload({
           )}
         </div>
       ) : (
-        <div
+        <button
+          type="button"
           className={`
             relative flex flex-col items-center 
             justify-center gap-2 rounded-xl border-2 
@@ -185,13 +186,8 @@ export function ImageUpload({
           `}
           onClick={onClick}
           aria-label="Upload image — click or drag and drop a file here"
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              inputRef.current?.click()
-            }
-          }}
+          aria-disabled={disabled || undefined}
+          disabled={disabled}
           onDragOver={(e) => {
             e.preventDefault()
             setIsDragging(true)
@@ -220,7 +216,7 @@ export function ImageUpload({
                 ? 'Drop image here' 
                 : 'Click or drag image here'}
             </p>
-            <p className="text-xs text-stone-400 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               JPG, PNG, WebP or GIF · Max 2MB
             </p>
           </div>
@@ -240,14 +236,14 @@ export function ImageUpload({
               <Spinner size={5} />
             </div>
           )}
-        </div>
+        </button>
       )}
 
       {selectedFileSize && !loading && (
         <p className={`text-xs mt-1 ${
           selectedFileSize > 2 * 1024 * 1024
             ? 'text-red-500'
-            : 'text-stone-400'
+            : 'text-slate-500'
         }`}>
           {(selectedFileSize / 1024 / 1024).toFixed(2)} MB
           {selectedFileSize > 2 * 1024 * 1024 && 

@@ -3,7 +3,7 @@ import Link from 'next/link';
 export function SpaFooter() {
   return (
     <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mx-auto max-w-wide px-4 py-8">
         <div className="grid gap-6 sm:grid-cols-3">
           <div>
             <h3 className="text-sm font-semibold text-slate-900">Serenity Spa</h3>
@@ -22,8 +22,8 @@ export function SpaFooter() {
           <div>
             <h4 className="text-xs font-semibold text-slate-900">Legal</h4>
             <ul className="mt-2 space-y-1 text-xs text-slate-600">
-              <li><a href="#" className="hover:underline">Terms</a></li>
-              <li><a href="#" className="hover:underline">Privacy</a></li>
+              <li><Link href="/terms" className="hover:underline">Terms</Link></li>
+              <li><Link href="/privacy" className="hover:underline">Privacy</Link></li>
             </ul>
           </div>
         </div>

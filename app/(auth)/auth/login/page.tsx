@@ -139,8 +139,12 @@ function LoginContent() {
           </div>
 
           {/* Tab Navigation */}
-          <div className="mb-6 flex gap-2 border-b border-slate-200">
+          <div role="tablist" className="mb-6 flex gap-2 border-b border-slate-200" aria-label="Login method">
             <button
+              role="tab"
+              id="tab-magic-link"
+              aria-selected={activeTab === "magic-link"}
+              aria-controls="panel-magic-link"
               onClick={() => {
                 setActiveTab("magic-link");
                 setError(null);
@@ -151,6 +155,10 @@ function LoginContent() {
               Magic Link
             </button>
             <button
+              role="tab"
+              id="tab-password"
+              aria-selected={activeTab === "password"}
+              aria-controls="panel-password"
               onClick={() => {
                 setActiveTab("password");
                 setError(null);
@@ -163,6 +171,7 @@ function LoginContent() {
 
           {/* Magic Link Tab */}
           {activeTab === "magic-link" && (
+            <div role="tabpanel" id="panel-magic-link" aria-labelledby="tab-magic-link" tabIndex={-1}>
             <form onSubmit={handleMagicLinkSubmit} className="space-y-4">
               {magicLinkSent ? (
                 <div className="rounded border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
@@ -194,10 +203,12 @@ function LoginContent() {
                 </>
               )}
             </form>
+          </div>
           )}
 
           {/* Password Tab */}
           {activeTab === "password" && (
+            <div role="tabpanel" id="panel-password" aria-labelledby="tab-password" tabIndex={-1}>
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
               <Input
                 id="email"
@@ -219,14 +230,15 @@ function LoginContent() {
                 value={values.password}
                 onChange={handleChange("password")}
                 required
-                error={fieldErrors.path ? "password-error" : undefined}
-                aria-describedby={fieldErrors.path ? "password-error" : undefined}
+                error={fieldErrors.password}
+                aria-describedby={fieldErrors.password ? "password-error" : undefined}
               />
 
               <Button type="submit" variant="primary" loading={loading} className="w-full">
                 Sign in
               </Button>
             </form>
+          </div>
           )}
 
           <div className="mt-4 flex items-center justify-between text-xs text-slate-600">

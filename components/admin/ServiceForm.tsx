@@ -248,21 +248,21 @@ export default function ServiceForm({ initial, onSaved }: Props) {
                         text-stone-700">
             Gallery images
           </label>
-          <p className="text-xs text-stone-400 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Multiple images shown on the service
             detail page
           </p>
         </div>
 
         {!initial?.id ? (
-          <p className="text-xs text-stone-400
+          <p className="text-xs text-slate-500
                     bg-stone-50 rounded-xl p-3">
             Save the service first to add
             gallery images.
           </p>
         ) : galleryLoading ? (
           <div className="h-20 bg-stone-50
-                      rounded-xl animate-pulse" />
+                      rounded-xl animate-pulse motion-reduce:animate-none" />
         ) : (
           <div className="space-y-3">
             {/* Existing gallery images */}
@@ -327,7 +327,7 @@ export default function ServiceForm({ initial, onSaved }: Props) {
             )}
 
             {galleryImages.length >= MAX_GALLERY_IMAGES && (
-              <p className="text-xs text-stone-400">
+              <p className="text-xs text-slate-500">
                 Maximum {MAX_GALLERY_IMAGES} gallery images reached.
               </p>
             )}
@@ -395,11 +395,11 @@ export default function ServiceForm({ initial, onSaved }: Props) {
           Therapists who offer this service
         </label>
         {loadingTherapists ? (
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-slate-500">
             Loading therapists...
           </p>
         ) : allTherapists.length === 0 ? (
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-slate-500">
             No therapists available
           </p>
         ) : (
@@ -426,7 +426,7 @@ export default function ServiceForm({ initial, onSaved }: Props) {
                                  group-hover:text-stone-900">
                   {therapist.name}
                   {therapist.title && (
-                    <span className="text-stone-400 ml-1">
+                    <span className="text-slate-500 ml-1">
                       · {therapist.title}
                     </span>
                   )}

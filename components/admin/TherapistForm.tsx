@@ -197,11 +197,11 @@ export default function TherapistForm({ initial, onSaved }: Props) {
           Services offered
         </label>
         {loadingServices ? (
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-slate-500">
             Loading services...
           </p>
         ) : allServices.length === 0 ? (
-          <p className="text-sm text-stone-400">
+          <p className="text-sm text-slate-500">
             No services available
           </p>
         ) : (
@@ -228,7 +228,7 @@ export default function TherapistForm({ initial, onSaved }: Props) {
                                  group-hover:text-stone-900">
                   {service.name}
                   {service.category && (
-                    <span className="text-stone-400 ml-1">
+                    <span className="text-slate-500 ml-1">
                       · {service.category}
                     </span>
                   )}

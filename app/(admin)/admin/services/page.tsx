@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { logger } from "@/lib/utils/logger";
 import { apiFetch } from "@/lib/utils/api";
 import ServiceForm from "@/components/admin/ServiceForm";
 import Image from "next/image";
 import { formatPrice } from "@/lib/utils/format";
+import { useFocusTrap } from "@/components/ui/useFocusTrap";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 
 type ServiceRow = {
   id: string;
@@ -25,6 +28,9 @@ export default function AdminServicesPage() {
   const [loading, setLoading] = useState(false);
   const [editingService, setEditingService] = useState<ServiceRow | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap({ active: showForm, containerRef: modalRef, onEscape: () => setShowForm(false) });
 
   const loadServices = useCallback(async () => {
     setLoading(true);
@@ -78,7 +84,7 @@ export default function AdminServicesPage() {
         <h2 className="text-sm font-semibold text-slate-900">
           Existing services
         </h2>
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
               <tr>
@@ -111,7 +117,7 @@ export default function AdminServicesPage() {
                       <p className="text-sm text-slate-600">
                         No services yet.
                       </p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-slate-500">
                         Add your first service to start
                         accepting bookings.
                       </p>
@@ -146,7 +152,7 @@ export default function AdminServicesPage() {
                       ) : (
                         <div className="h-10 w-10 rounded-lg 
                                         bg-stone-100 flex items-center 
-                                        justify-center text-stone-400 
+                                        justify-center text-slate-500 
                                         text-xs">
                           No img
                         </div>
@@ -171,15 +177,7 @@ export default function AdminServicesPage() {
                         : "—"}
                     </td>
                     <td className="px-3 py-2">
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                          service.is_active
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {service.is_active ? "Active" : "Hidden"}
-                      </span>
+                      <Badge status={service.is_active ? 'available' : 'no_show'} />
                     </td>
                     <td className="px-3 py-2 text-right">
                       <button
@@ -207,6 +205,41 @@ export default function AdminServicesPage() {
             </tbody>
           </table>
         </div>
+
+        <div className="space-y-3 md:hidden">
+          {loading ? (
+            <p className="px-4 py-4 text-sm text-slate-600">Loading services...</p>
+          ) : services.length === 0 ? (
+            <div className="text-center space-y-2 px-4 py-8">
+              <p className="text-sm text-slate-600">No services yet.</p>
+              <p className="text-xs text-slate-500">Add your first service to start accepting bookings.</p>
+              <Button size="sm" onClick={() => { setEditingService(null); setShowForm(true); }}>Add service</Button>
+            </div>
+          ) : (
+            services.map((service) => (
+              <div key={service.id} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2">
+                <div className="flex items-center gap-3">
+                  {service.first_image_url ? (
+                    <div className="relative h-10 w-10">
+                      <Image src={service.first_image_url} alt={service.name} fill className="object-cover rounded-lg" style={{ objectFit: 'cover' }} />
+                    </div>
+                  ) : (
+                    <div className="h-10 w-10 rounded-lg bg-stone-100 flex items-center justify-center text-slate-500 text-xs">No img</div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-900 truncate">{service.name}</p>
+                    <p className="text-xs text-slate-700">{service.category || "—"} · {service.duration_minutes ? `${service.duration_minutes} min` : "—"} · {service.price != null ? formatPrice(service.price) : "—"}</p>
+                  </div>
+                  <Badge status={service.is_active ? 'available' : 'no_show'} />
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <Button size="sm" variant="ghost" onClick={() => { setEditingService(service); setShowForm(true); }}>Edit</Button>
+                  <Button size="sm" variant="secondary" onClick={() => handleToggleActive(service)}>{service.is_active ? "Deactivate" : "Activate"}</Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </section>
 
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -232,13 +265,17 @@ export default function AdminServicesPage() {
           onClick={() => setShowForm(false)}
         >
           <div
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="service-modal-title"
             className="bg-white rounded-2xl shadow-xl 
                        w-full max-w-lg p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center 
                             justify-between mb-4">
-              <h2 className="text-lg font-semibold 
+              <h2 id="service-modal-title" className="text-lg font-semibold 
                              text-stone-800">
                 {editingService 
                   ? "Edit service" 
@@ -246,9 +283,10 @@ export default function AdminServicesPage() {
               </h2>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-stone-400 
+                className="text-slate-500 
                            hover:text-stone-600 
                            text-xl leading-none"
+                aria-label="Close"
               >
                 ×
               </button>

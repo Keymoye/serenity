@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { apiFetch } from "@/lib/utils/api";
 import { Spinner } from "@/components/ui/Spinner";
+import { Badge } from "@/components/ui/Badge";
 
 type MessageRow = {
   id: string;
@@ -80,7 +81,7 @@ export default function AdminMessagesPage() {
                   <p className="mt-1 text-[11px] text-slate-500">{new Date(msg.created_at).toLocaleString()}</p>
                 </div>
                 <div className="flex items-center gap-2 md:flex-col md:items-end">
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${msg.is_read ? "bg-slate-100 text-slate-600" : "bg-emerald-50 text-emerald-700"}`}>{msg.is_read ? "Read" : "New"}</span>
+                  <Badge status={msg.is_read ? 'confirmed' : 'pending'} className="rounded-full px-2 py-0.5 text-[11px] font-medium" />
                   <button type="button" onClick={() => toggleRead(msg)} disabled={toggling === msg.id} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
                     {toggling === msg.id ? <Spinner /> : `Mark as ${msg.is_read ? "unread" : "read"}`}
                   </button>

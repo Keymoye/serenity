@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { ImageUpload } from "@/components/ui/ImageUpload"
+import { Skeleton } from "@/components/ui/Skeleton"
 
 type SettingsForm = {
   spa_name: string
@@ -111,17 +112,16 @@ export default function AdminSettingsPage() {
   if (loading) {
     return (
       <div className="p-6 space-y-4">
-        {[1,2,3,4].map((i) => (
-          <div key={i}
-               className="h-12 bg-stone-100
-                          rounded-xl animate-pulse" />
-        ))}
+        <Skeleton variant="table-row" />
+        <Skeleton variant="table-row" />
+        <Skeleton variant="table-row" />
+        <Skeleton variant="table-row" />
       </div>
     )
   }
 
   return (
-    <div className="p-6 max-w-2xl space-y-10">
+    <div className="p-6 max-w-content space-y-10">
       <div className="flex items-center
                       justify-between">
         <div>
@@ -285,7 +285,7 @@ export default function AdminSettingsPage() {
             <label className="block text-sm font-medium
                               text-stone-700 mb-1.5">
               Opening hours
-              <span className="text-stone-400 font-normal ml-1">
+              <span className="text-slate-500 font-normal ml-1">
                 (separate entries with a comma)
               </span>
             </label>
@@ -355,7 +355,7 @@ export default function AdminSettingsPage() {
             <label className="block text-sm font-medium
                               text-stone-700 mb-1.5">
               Google Maps embed URL
-              <span className="text-stone-400 font-normal ml-1">
+              <span className="text-slate-500 font-normal ml-1">
                 (optional)
               </span>
             </label>
