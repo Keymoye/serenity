@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 
 type ScheduleItem = {
   id: string;

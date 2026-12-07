@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server"
 import { requireCustomer } from "@/lib/services/authService"
 import { createStorageRepository } from "@/lib/infra/supabase/storage.repo"
@@ -8,69 +9,36 @@ import {
   ALLOWED_IMAGE_TYPES,
 } from "@/lib/domain/upload.types"
 
-const AVATAR_BUCKET = "avatar-uploads" as const
+export async function POST(req: NextRequest) {
+  const correlationId = randomUUID()
+  const log = logger.withContext({ correlationId, route: "upload.POST" })
 
-export async function POST(
-  request: NextRequest
-) {
   try {
-    const response = NextResponse.next();
-    const current = await requireCustomer(undefined, response)
-    const formData = await request.formData()
-    const file = formData.get("file")
+    await requireCustomer()
+    const formData = await req.formData()
+    const file = formData.get("file") as File
+    const bucket = formData.get("bucket") as string
 
-    if (!file || !(file instanceof File)) {
-      return NextResponse.json(
-        { success: false, error: { code: "MISSING_FILE", message: "No file provided." } },
-        { status: 400 }
-      )
+    if (!file || !bucket) {
+      return NextResponse.json({ error: "Missing file or bucket" }, { status: 400 })
     }
 
     if (file.size > MAX_UPLOAD_SIZE_BYTES) {
-      return NextResponse.json(
-        { success: false, error: { code: "FILE_TOO_LARGE", message: "File too large. Maximum 2MB." } },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: "File too large" }, { status: 400 })
     }
 
-    if (!ALLOWED_IMAGE_TYPES.includes(
-      file.type as typeof
-        ALLOWED_IMAGE_TYPES[number]
-    )) {
-      return NextResponse.json(
-        { success: false, error: { code: "INVALID_TYPE", message: "Invalid file type." } },
-        { status: 400 }
-      )
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_TYPES)[number])) {
+      return NextResponse.json({ error: "Invalid file type" }, { status: 400 })
     }
 
-    const ext = file.name.split('.').pop()
-      ?? 'jpg'
-    const filename =
-      `avatar-${current.user.id}` 
-      + `-${Date.now()}.${ext}` 
+    const bytes = await file.arrayBuffer()
+    const repo = createStorageRepository()
+    const url = await repo.upload(bucket as import("@/lib/domain/upload.types").UploadBucket, file.name, bytes, file.type)
 
-    const storageRepo =
-      createStorageRepository()
-    const buffer = await file.arrayBuffer()
-    const url = await storageRepo
-      .uploadFile(
-        AVATAR_BUCKET,
-        filename,
-        buffer,
-        file.type
-      )
-
-    return NextResponse.json(
-      { url, filename,
-        bucket: AVATAR_BUCKET },
-      { status: 201, headers: response.headers }
-    )
+    return NextResponse.json({ url }, { status: 201 })
   } catch (error) {
-    logger.error(
-      "Avatar upload failed", error)
-    const { status, body } =
-      mapErrorToResponse(error)
-    return NextResponse.json(
-      body, { status })
+    log.error("POST /api/profile/upload failed", error)
+    const { status, body } = mapErrorToResponse(error)
+    return NextResponse.json(body, { status })
   }
 }

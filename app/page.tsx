@@ -3,6 +3,7 @@ import { ServiceCard, type ServiceSummary } from "@/components/ServiceCard";
 import { MapEmbed } from "@/components/MapEmbed";
 import Link from "next/link";
 import { listPublicServices } from "@/lib/application/service.service";
+import { Testimonial } from "@/components/Testimonial";
 import { PageHero } from "@/components/layout/PageHero";
 import { SectionWrapper } from "@/components/layout/SectionWrapper";
 import { getPublicSiteSettings } from "@/lib/application/siteSettings.service";
@@ -79,9 +80,9 @@ export default async function Home() {
           <h2 className="text-lg font-semibold text-slate-900">Guest experiences</h2>
           <p className="text-sm text-slate-700">A few words from guests who have made {settings.spa_name} part of their self-care routine.</p>
           <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl bg-stone-50 p-4 text-sm text-stone-700">“From the moment I walked in, I felt calmer. The online booking is so convenient.”<p className="mt-2 text-xs text-stone-500">— Daniel</p></div>
-            <div className="rounded-xl bg-stone-50 p-4 text-sm text-stone-700">“The therapists listened to exactly what I needed. I left feeling renewed.”<p className="mt-2 text-xs text-stone-500">— Aisha</p></div>
-            <div className="rounded-xl bg-stone-50 p-4 text-sm text-stone-700">“Beautiful space, calming atmosphere, and easy to manage appointments online.”<p className="mt-2 text-xs text-stone-500">— Luis</p></div>
+            <Testimonial quote="From the moment I walked in, I felt calmer. The online booking is so convenient." author="Daniel" />
+            <Testimonial quote="The therapists listened to exactly what I needed. I left feeling renewed." author="Aisha" />
+            <Testimonial quote="Beautiful space, calming atmosphere, and easy to manage appointments online." author="Luis" />
           </div>
         </div>
       </SectionWrapper>

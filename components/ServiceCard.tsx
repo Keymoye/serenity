@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils/format";
+import { Button } from "@/components/ui/Button";
 
 export type ServiceSummary = {
   id: string;
@@ -17,13 +21,20 @@ interface ServiceCardProps {
 }
 
 export function ServiceCard({ service, href }: ServiceCardProps) {
+  const router = useRouter();
   const { name, category, duration_minutes, price, first_image_url } = service;
+  const handleBook = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    router.push(href);
+  };
 
   return (
     <a
       href={href}
       aria-label={`Book ${name}`}
       className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+      onClick={handleBook}
     >
       <div className="relative h-40 w-full bg-slate-100">
         {first_image_url ? (
@@ -33,7 +44,6 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
               alt={name}
               fill
               className="object-cover"
-              style={{ objectFit: 'cover' }}
             />
           </div>
         ) : (
@@ -62,7 +72,7 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
         <div className="flex items-center justify-between text-xs text-slate-600">
           <div className="flex items-center gap-1">
             {category && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
                 {category}
               </span>
             )}
@@ -72,11 +82,10 @@ export function ServiceCard({ service, href }: ServiceCardProps) {
           )}
         </div>
 
-        <span className="mt-2 inline-flex items-center justify-center rounded-full bg-sky-600 px-3 py-1 text-xs font-medium text-white">
+        <Button size="sm" variant="primary" className="mt-2 w-full" onClick={handleBook}>
           Book now
-        </span>
+        </Button>
       </div>
     </a>
   );
 }
-

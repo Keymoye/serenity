@@ -35,12 +35,13 @@ export function MapEmbed({ coordinates, address, openingHours }: MapEmbedProps) 
       {hasCoordinates && mapsEmbedUrl ? (
         <div className="mb-3 overflow-hidden rounded-lg border border-slate-200">
           <iframe
+            title={`Map showing ${address}`}
             width="100%"
             height="200"
             loading="lazy"
             allowFullScreen
             src={mapsEmbedUrl}
-            style={{ border: 0 }}
+            className="border-0"
           />
         </div>
       ) : (
@@ -56,7 +57,7 @@ export function MapEmbed({ coordinates, address, openingHours }: MapEmbedProps) 
           href={directionsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex w-full items-center justify-center rounded-lg bg-sky-600 px-3 py-2 text-xs font-medium text-white hover:bg-sky-700 transition-colors"
+          className="flex w-full items-center justify-center rounded-lg bg-sky-700 px-3 py-2 text-xs font-medium text-white hover:bg-sky-800 transition-colors"
         >
           Get Directions
         </a>
@@ -75,4 +76,3 @@ export function MapEmbed({ coordinates, address, openingHours }: MapEmbedProps) 
     </div>
   );
 }
-

@@ -96,13 +96,12 @@ export default async function ServiceDetailPage({
                 {images.map((img) => (
                   <div key={img.id} className="aspect-[4/3] overflow-hidden rounded-xl bg-stone-100">
                     <div className="relative w-full h-full">
-                      <Image
-                        src={img.image_url}
-                        alt=""
-                        fill
-                        className="object-cover"
-                        style={{ objectFit: 'cover' }}
-                      />
+<Image
+  src={img.image_url}
+  alt={`Gallery image of ${service.name}`}
+  fill
+  className="object-cover"
+/>
                     </div>
                   </div>
                 ))}

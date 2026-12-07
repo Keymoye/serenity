@@ -1,13 +1,15 @@
 import type { Therapist } from "../../domain/therapist.types";
+import type { TherapistId } from "../../domain/brand";
+import { toTherapistId } from "../../domain/brand";
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 import { ADMIN_LIST_LIMIT } from "../../config/constants";
 
 export interface TherapistRepository {
   listTherapists(): Promise<Therapist[]>;
   listActiveTherapists(): Promise<
     Array<{
-      id: string;
+      id: TherapistId;
       name: string;
       title: string | null;
       photo_url: string | null;
@@ -18,11 +20,11 @@ export interface TherapistRepository {
     payload: Omit<Therapist, "id" | "created_at">,
   ): Promise<Therapist>;
   updateTherapist(
-    id: string,
+    id: TherapistId,
     payload: Partial<Omit<Therapist, "id" | "created_at">>,
   ): Promise<Therapist>;
-  deleteTherapist(id: string): Promise<void>;
-  findById(id: string): Promise<Therapist | null>;
+  deleteTherapist(id: TherapistId): Promise<void>;
+  findById(id: TherapistId): Promise<Therapist | null>;
 }
 
 export function createTherapistRepository(): TherapistRepository {
@@ -46,13 +48,13 @@ export function createTherapistRepository(): TherapistRepository {
         .eq("is_active", true)
         .order("name", { ascending: true });
       if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string;
-        name: string;
-        title: string | null;
-        photo_url: string | null;
-        bio_short: string | null;
-      }>;
+      return (data ?? []).map((t: { id: string; name: string; title: string | null; photo_url: string | null; bio_short: string | null }) => ({
+        id: toTherapistId(t.id),
+        name: t.name,
+        title: t.title,
+        photo_url: t.photo_url,
+        bio_short: t.bio_short,
+      }));
     },
 
     async createTherapist(
@@ -69,7 +71,7 @@ export function createTherapistRepository(): TherapistRepository {
     },
 
     async updateTherapist(
-      id: string,
+      id: TherapistId,
       payload: Partial<Omit<Therapist, "id" | "created_at">>,
     ): Promise<Therapist> {
       const supabase = await getSupabaseAdminClient();
@@ -83,13 +85,13 @@ export function createTherapistRepository(): TherapistRepository {
       return data as Therapist;
     },
 
-    async deleteTherapist(id: string): Promise<void> {
+    async deleteTherapist(id: TherapistId): Promise<void> {
       const supabase = await getSupabaseAdminClient();
       const { error } = await supabase.from("therapists").delete().eq("id", id);
       if (error) throw error;
     },
 
-    async findById(id: string): Promise<Therapist | null> {
+    async findById(id: TherapistId): Promise<Therapist | null> {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
         .from("therapists")
@@ -101,4 +103,3 @@ export function createTherapistRepository(): TherapistRepository {
     },
   };
 }
-

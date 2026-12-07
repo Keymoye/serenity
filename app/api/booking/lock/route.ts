@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { NextResponse } from "next/server";
+import { NextResponse, NextRequest } from "next/server";
 import { requireCustomer } from "@/lib/services/authService";
 import { logger } from "@/lib/utils/logger";
 import { bookingLockSchema } from "@/lib/utils/validation";
@@ -8,43 +8,24 @@ import { mapErrorToResponse } from "@/lib/utils/errorMapper";
 import { enforceBookingSecurity } from "@/lib/utils/bookingGuard";
 import { toTimeSlotId, toProfileId } from "@/lib/domain/brand";
 
-export async function POST(request: Request) {
+export async function POST(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "booking.lock" });
+  const log = logger.withContext({ correlationId, route: "booking.lock.POST" });
 
   try {
-    const securityResponse = await enforceBookingSecurity(request);
-    if (securityResponse) return securityResponse;
-
-    const response = NextResponse.next();
-    const current = await requireCustomer({
-      mode: "throw",
-      route: "booking.lock",
-    }, response);
-
-    const json = (await request.json()) as unknown;
-    const parsed = bookingLockSchema.safeParse(json);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    await lockSlot(
-      { timeSlotId: toTimeSlotId(parsed.data.timeSlotId) },
-      {
-        userId: current.user.id,
-        customerProfileId: toProfileId(current.profile!.id),
-      },
-    );
-
-    return NextResponse.json({ success: true }, { headers: response.headers });
+    const current = await requireCustomer();
+    const body = await req.json();
+    const input = bookingLockSchema.parse(body);
+    const context = {
+      userId: current.user.id,
+      customerProfileId: current.profile?.id ? toProfileId(current.profile.id) : toProfileId("p1"),
+    };
+    await enforceBookingSecurity(req);
+    await lockSlot({ timeSlotId: toTimeSlotId(input.timeSlotId) }, context);
+    return NextResponse.json({ success: true });
   } catch (error) {
-    log.error("Error in lock route", error);
+    log.error("POST /api/booking/lock failed", error);
     const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
-
-

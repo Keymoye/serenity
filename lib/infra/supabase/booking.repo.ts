@@ -1,6 +1,8 @@
 import type { Booking } from "../../domain/booking.types";
+import type { BookingId, TimeSlotId, ProfileId } from "../../domain/brand";
+import { toBookingId } from "../../domain/brand";
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 import { ADMIN_BOOKING_LIMIT, CUSTOMER_BOOKING_LIMIT, BOOKING_STATUS } from "../../config/constants";
 
 export interface BookingRepository {
@@ -19,7 +21,7 @@ export interface BookingRepository {
   >;
   countBookingsSince(sinceIso: string): Promise<number>;
   countConfirmedBookingsWithSlotBetween(startIso: string, endIso: string): Promise<number>;
-  listCustomerBookingRows(profileId: string): Promise<
+  listCustomerBookingRows(profileId: ProfileId): Promise<
     Array<{
       id: string;
       status: string;
@@ -30,15 +32,15 @@ export interface BookingRepository {
       therapists: { name: string }[] | null;
     }>
   >;
-  findBookingById(bookingId: string): Promise<Booking | null>;
-  findBookingIdByTimeSlotId(timeSlotId: string): Promise<string | null>;
+  findBookingById(bookingId: BookingId): Promise<Booking | null>;
+  findBookingIdByTimeSlotId(timeSlotId: TimeSlotId): Promise<BookingId | null>;
   createBooking(payload: Omit<Booking, "id" | "created_at">): Promise<Booking>;
   updateBooking(
-    id: string,
+    id: BookingId,
     payload: Partial<Omit<Booking, "id" | "created_at">>,
   ): Promise<Booking>;
-  deleteBooking(id: string): Promise<void>;
-  cancelCustomerBooking(bookingId: string, customerId: string): Promise<Booking | null>;
+  deleteBooking(id: BookingId): Promise<void>;
+  cancelCustomerBooking(bookingId: BookingId, customerId: ProfileId): Promise<Booking | null>;
 }
 
 export function createBookingRepository(): BookingRepository {
@@ -134,7 +136,7 @@ export function createBookingRepository(): BookingRepository {
       return count ?? 0;
     },
 
-    async listCustomerBookingRows(profileId: string) {
+    async listCustomerBookingRows(profileId: ProfileId) {
       const supabase = await getSupabaseUserClient();
       const { data, error } = await supabase
         .from("bookings")
@@ -156,7 +158,7 @@ export function createBookingRepository(): BookingRepository {
       }>;
     },
 
-    async findBookingIdByTimeSlotId(timeSlotId: string) {
+    async findBookingIdByTimeSlotId(timeSlotId: TimeSlotId) {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
         .from("bookings")
@@ -164,10 +166,10 @@ export function createBookingRepository(): BookingRepository {
         .eq("time_slot_id", timeSlotId)
         .maybeSingle();
       if (error) throw error;
-      return (data?.id as string | undefined) ?? null;
+      return (data?.id ? toBookingId(data.id) : null);
     },
 
-    async findBookingById(bookingId: string) {
+    async findBookingById(bookingId: BookingId) {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
         .from("bookings")
@@ -192,7 +194,7 @@ export function createBookingRepository(): BookingRepository {
     },
 
     async updateBooking(
-      id: string,
+      id: BookingId,
       payload: Partial<Omit<Booking, "id" | "created_at">>,
     ): Promise<Booking> {
       const supabase = await getSupabaseAdminClient();
@@ -206,13 +208,13 @@ export function createBookingRepository(): BookingRepository {
       return data as Booking;
     },
 
-    async deleteBooking(id: string): Promise<void> {
+    async deleteBooking(id: BookingId): Promise<void> {
       const supabase = await getSupabaseAdminClient();
       const { error } = await supabase.from("bookings").delete().eq("id", id);
       if (error) throw error;
     },
 
-    async cancelCustomerBooking(bookingId: string, customerId: string): Promise<Booking | null> {
+    async cancelCustomerBooking(bookingId: BookingId, customerId: ProfileId): Promise<Booking | null> {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
         .from("bookings")
@@ -226,4 +228,3 @@ export function createBookingRepository(): BookingRepository {
     },
   };
 }
-

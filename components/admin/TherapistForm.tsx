@@ -3,6 +3,9 @@ import React, { useState, useEffect } from "react";
 import { postJson, apiFetch } from "@/lib/utils/api";
 import { Spinner } from "@/components/ui/Spinner";
 import { ImageUpload } from "@/components/ui/ImageUpload";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 import { logger } from "@/lib/utils/logger";
 import type { AdminTherapistInput } from "@/lib/utils/validation";
 import { adminTherapistSchema } from "@/lib/utils/validation";
@@ -18,7 +21,6 @@ export default function TherapistForm({ initial, onSaved }: Props) {
   const [name, setName] = useState(initial?.name ?? "");
   const [title, setTitle] = useState(initial?.title ?? "");
   const [photoUrl, setPhotoUrl] = useState(initial?.photo_url ?? "");
-  // entityId is either existing therapist id or a temporary string
   const entityId = initial?.id ?? "new";
   const [bio, setBio] = useState(initial?.bio_short ?? "");
   const [isActive, setIsActive] = useState<boolean>(initial?.is_active ?? true);
@@ -28,20 +30,16 @@ export default function TherapistForm({ initial, onSaved }: Props) {
   const [allServices, setAllServices] = useState<
     Array<{ id: string; name: string; category: string | null }>
   >([]);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(
-    []
-  );
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [loadingServices, setLoadingServices] = useState(false);
 
   useEffect(() => {
     async function load() {
       setLoadingServices(true);
       try {
-        // Load all available services
         const data = await apiFetch<{ services: Array<{ id: string; name: string; category: string | null }> }>('/api/admin/therapists?forAssignment=true');
         setAllServices(data.services ?? []);
 
-        // If editing, load current assignments
         if (initial?.id) {
           const assignData = await apiFetch<{ services: Array<{ id: string }> }>(`/api/therapists/${initial.id}`);
           const currentIds = (assignData.services ?? [])
@@ -95,7 +93,6 @@ export default function TherapistForm({ initial, onSaved }: Props) {
       } else {
         await postJson(`/api/admin/therapists`, payload);
       }
-      // Call parent callback to refresh list or close modal
       onSaved?.();
     } catch (err: unknown) {
       logger.error('Failed to save therapist', err);
@@ -106,52 +103,29 @@ export default function TherapistForm({ initial, onSaved }: Props) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} className="space-y-4">
       {error && <div className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</div>}
-      <div>
-        <label htmlFor="name" className="block text-sm font-medium text-slate-700">Name</label>
-        <input
-          id="name"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value)
-            if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }))
-          }}
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-            fieldErrors.name 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-gray-200 focus:ring-stone-300'
-          }`}
-          aria-describedby={fieldErrors.name ? "name-error" : undefined}
-        />
-        {fieldErrors.name && (
-          <p id="name-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.name}
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="title" className="block text-sm font-medium text-slate-700">Title</label>
-        <input 
-          id="title"
-          value={title} 
-          onChange={(e) => {
-            setTitle(e.target.value)
-            if (fieldErrors.title) setFieldErrors(prev => ({ ...prev, title: '' }))
-          }} 
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-            fieldErrors.title 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-gray-200 focus:ring-stone-300'
-          }`}
-          aria-describedby={fieldErrors.title ? "title-error" : undefined}
-        />
-        {fieldErrors.title && (
-          <p id="title-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.title}
-          </p>
-        )}
-      </div>
+      <Input
+        id="name"
+        label="Name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value)
+          if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }))
+        }}
+        error={fieldErrors.name || undefined}
+        required
+      />
+      <Input
+        id="title"
+        label="Title"
+        value={title}
+        onChange={(e) => {
+          setTitle(e.target.value)
+          if (fieldErrors.title) setFieldErrors(prev => ({ ...prev, title: '' }))
+        }}
+        error={fieldErrors.title || undefined}
+      />
       <div>
         <ImageUpload
           currentUrl={photoUrl}
@@ -162,38 +136,25 @@ export default function TherapistForm({ initial, onSaved }: Props) {
           aspectRatio="square"
         />
       </div>
-      <div>
-        <label htmlFor="bio" className="block text-sm font-medium text-slate-700">Bio</label>
-        <textarea
-          id="bio"
-          value={bio ?? ""}
-          onChange={(e) => {
-            setBio(e.target.value)
-            if (fieldErrors.bio_short) setFieldErrors(prev => ({ ...prev, bio_short: '' }))
-          }}
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-            fieldErrors.bio_short 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-gray-200 focus:ring-stone-300'
-          }`}
-          rows={3}
-          aria-describedby={fieldErrors.bio_short ? "bio-error" : undefined}
-        />
-        {fieldErrors.bio_short && (
-          <p id="bio-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.bio_short}
-          </p>
-        )}
-      </div>
+      <TextArea
+        id="bio"
+        label="Bio"
+        value={bio ?? ""}
+        onChange={(e) => {
+          setBio(e.target.value)
+          if (fieldErrors.bio_short) setFieldErrors(prev => ({ ...prev, bio_short: '' }))
+        }}
+        error={fieldErrors.bio_short || undefined}
+        rows={3}
+      />
       <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-slate-700">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           <span className="text-sm text-slate-700">Active</span>
         </label>
       </div>
       <div>
-        <label className="block text-sm font-medium 
-                           text-stone-700 mb-2">
+        <label className="block text-xs font-medium uppercase tracking-wide text-slate-700 mb-1">
           Services offered
         </label>
         {loadingServices ? (
@@ -205,27 +166,19 @@ export default function TherapistForm({ initial, onSaved }: Props) {
             No services available
           </p>
         ) : (
-          <div className="space-y-2 max-h-48 
-                          overflow-y-auto border 
-                          border-stone-200 rounded-xl p-3">
+          <div className="space-y-2 max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-3">
             {allServices.map((service) => (
               <label
                 key={service.id}
-                className="flex items-center gap-3 
-                           cursor-pointer group"
+                className="flex items-center gap-3 cursor-pointer group"
               >
                 <input
                   type="checkbox"
-                  checked={selectedServiceIds.includes(
-                    service.id
-                  )}
+                  checked={selectedServiceIds.includes(service.id)}
                   onChange={() => toggleService(service.id)}
-                  className="h-4 w-4 rounded border-stone-300 
-                             text-stone-800 
-                             focus:ring-stone-500"
+                  className="h-4 w-4 rounded border-slate-300 text-slate-800 focus:ring-brand-500"
                 />
-                <span className="text-sm text-stone-700 
-                                 group-hover:text-stone-900">
+                <span className="text-sm text-stone-700 group-hover:text-stone-900">
                   {service.name}
                   {service.category && (
                     <span className="text-slate-500 ml-1">
@@ -239,10 +192,11 @@ export default function TherapistForm({ initial, onSaved }: Props) {
         )}
       </div>
       <div>
-        <button
+        <Button
           type="submit"
-          className="inline-flex items-center rounded-md bg-slate-900 px-3 py-1 text-sm text-white disabled:opacity-60 disabled:cursor-not-allowed"
           disabled={loading}
+          variant="primary"
+          size="sm"
         >
           {loading ? (
             <>
@@ -253,7 +207,7 @@ export default function TherapistForm({ initial, onSaved }: Props) {
           ) : (
             "Create"
           )}
-        </button>
+        </Button>
       </div>
     </form>
   );

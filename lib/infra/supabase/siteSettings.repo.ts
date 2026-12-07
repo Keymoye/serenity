@@ -1,5 +1,5 @@
 import { getSupabaseUserClient } from './userClient'
-import { getSupabaseAdminClient } from './adminClient'
+import { getSupabaseAdminClient } from '@/lib/infra/supabase/adminClient'
 import type { SiteSettings } from '@/lib/domain/siteSettings.types'
 import { DEFAULT_SITE_SETTINGS } from '@/lib/domain/siteSettings.types'
 import { logger } from '@/lib/utils/logger'

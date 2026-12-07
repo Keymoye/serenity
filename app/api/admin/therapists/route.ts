@@ -11,37 +11,35 @@ import {
   assignServicesToTherapistAdmin,
   listAllServicesForAssignment,
 } from "@/lib/application/admin.service";
-import {
-  adminTherapistSchema,
-  adminTherapistUpdateSchema,
-} from "@/lib/domain/admin.types";
+import { adminTherapistSchema } from "@/lib/utils/validation";
+import { adminTherapistUpdateSchema } from "@/lib/domain/admin.types";
+import { z } from "zod";
 
-export async function GET(request: NextRequest) {
+const adminTherapistDeleteSchema = z.object({
+  id: z.string().min(1, "Therapist ID is required."),
+});
+
+export async function GET(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({
-    correlationId,
-    route: "admin.therapists.GET",
-  });
+  const log = logger.withContext({ correlationId, route: "admin.therapists.GET" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
+    const current = await requireAdmin();
+    const { searchParams } = new URL(req.url);
 
-    const url = new URL(request.url);
-
-    // If ?forAssignment=true return all services list
-    if (url.searchParams.get('forAssignment') === 'true') {
-      const services = await listAllServicesForAssignment(
-        { userId: current.user.id, role: current.profile!.role }
-      );
-      return NextResponse.json({ services }, { headers: response.headers });
+    if (searchParams.get("forAssignment") === "true") {
+      const services = await listAllServicesForAssignment({
+        userId: current.user.id,
+        role: current.profile!.role,
+      });
+      return NextResponse.json({ services });
     }
 
-    // Otherwise existing list behaviour
-    const items = await listTherapistsAdmin(
-      { userId: current.user.id, role: current.profile!.role },
-    );
-    return NextResponse.json(items, { headers: response.headers });
+    const therapists = await listTherapistsAdmin({
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json(therapists);
   } catch (error) {
     log.error("GET /api/admin/therapists failed", error);
     const { status, body } = mapErrorToResponse(error);
@@ -49,118 +47,69 @@ export async function GET(request: NextRequest) {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({
-    correlationId,
-    route: "admin.therapists.POST",
-  });
+  const log = logger.withContext({ correlationId, route: "admin.therapists.POST" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
+    const current = await requireAdmin();
     const body = await req.json();
-    const parsed = adminTherapistSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    const created = await createTherapistAdmin(
-      parsed.data,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-
-    if (parsed.data.serviceIds !== undefined) {
+    const input = adminTherapistSchema.parse(body);
+    const therapist = await createTherapistAdmin(input, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    if (body.serviceIds) {
       await assignServicesToTherapistAdmin(
-        created.id,
-        parsed.data.serviceIds,
-        { userId: current.user.id, role: current.profile!.role }
+        therapist.id,
+        body.serviceIds,
+        { userId: current.user.id, role: current.profile!.role },
       );
     }
-
-    return NextResponse.json(created, { status: 201, headers: response.headers });
-  } catch (error: unknown) {
+    return NextResponse.json(therapist, { status: 201 });
+  } catch (error) {
     log.error("POST /api/admin/therapists failed", error);
     const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
 
-export async function PUT(req: Request) {
+export async function PUT(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({
-    correlationId,
-    route: "admin.therapists.PUT",
-  });
+  const log = logger.withContext({ correlationId, route: "admin.therapists.PUT" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
+    const current = await requireAdmin();
     const body = await req.json();
-    const parsed = adminTherapistUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    const updated = await updateTherapistAdmin(
-      parsed.data.id,
-      parsed.data,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-
-    if (parsed.data.serviceIds !== undefined) {
-      await assignServicesToTherapistAdmin(
-        parsed.data.id,
-        parsed.data.serviceIds,
-        { userId: current.user.id, role: current.profile!.role }
-      );
-    }
-
-    return NextResponse.json(updated, { headers: response.headers });
-  } catch (error: unknown) {
+    const { id, ...input } = adminTherapistUpdateSchema.parse(body);
+    const therapist = await updateTherapistAdmin(id, input, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json(therapist);
+  } catch (error) {
     log.error("PUT /api/admin/therapists failed", error);
     const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
 
-export async function DELETE(req: Request) {
+export async function DELETE(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({
-    correlationId,
-    route: "admin.therapists.DELETE",
-  });
+  const log = logger.withContext({ correlationId, route: "admin.therapists.DELETE" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
+    const current = await requireAdmin();
     const body = await req.json();
-    const id = body?.therapistId || body?.id;
-    if (!id || typeof id !== "string") {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Missing therapistId" } },
-        { status: 400 },
-      );
-    }
-
-    await deleteTherapistAdmin(
-      id,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-    return NextResponse.json({ success: true }, { headers: response.headers });
-  } catch (error: unknown) {
+    const { id } = adminTherapistDeleteSchema.parse(body);
+    await deleteTherapistAdmin(id, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json({ success: true });
+  } catch (error) {
     log.error("DELETE /api/admin/therapists failed", error);
     const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
-

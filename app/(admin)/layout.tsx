@@ -1,20 +1,18 @@
 import type { ReactNode } from "react";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/services/authService";
-import { AdminSidebar } from "@/components/layout/AdminSidebar";
+import { AdminHeader } from "@/components/layout/AdminHeader";
+import AdminSidebar from "@/components/layout/AdminSidebar";
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const current = await requireAdmin();
-  if (!current) {
-    redirect("/dashboard");
-  }
+  await requireAdmin({ mode: "redirect", route: "admin.layout" });
 
   return (
-    <div className="flex min-h-screen bg-stone-50">
+    <div className="flex h-screen overflow-hidden">
       <AdminSidebar />
-      <main className="flex-1 min-w-0 overflow-auto">
-        {children}
-      </main>
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <AdminHeader />
+        <main className="flex-1 overflow-y-auto bg-slate-50 p-6">{children}</main>
+      </div>
     </div>
   );
 }

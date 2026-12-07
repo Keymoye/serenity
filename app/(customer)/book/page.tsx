@@ -7,29 +7,17 @@ type BookPageProps = {
   searchParams: {
     serviceId?: string;
     therapistId?: string;
+    date?: string;
   };
 };
 
 export default async function BookPage({ searchParams }: BookPageProps) {
-  const current = await requireCustomer();
-
-  if (!current) {
-    // Middleware already protects this route; this is a safety net.
-    return null;
-  }
-
-  const { serviceId: initialServiceId, therapistId: initialTherapistId } = (await searchParams) ?? {};
+  await requireCustomer({ mode: "redirect" });
 
   return (
-    <div>
-      <PageHero title="Book a treatment" subtitle="Follow the steps to choose your service, therapist, and time." />
-
-      <SectionWrapper>
-        <div className="mx-auto max-w-4xl">
-          <BookingWizard initialServiceId={initialServiceId} initialTherapistId={initialTherapistId} />
-        </div>
-      </SectionWrapper>
-    </div>
+    <SectionWrapper>
+      <PageHero title="Book an appointment" subtitle="Choose your service, therapist, and time." />
+      <BookingWizard />
+    </SectionWrapper>
   );
 }
-

@@ -8,7 +8,7 @@ export default async function ProfilePage() {
 
   return (
     <SectionWrapper>
-      <div className="mx-auto max-w-content px-4 py-8">
+      <div className="mx-auto max-w-content py-8">
         <h1 className="mb-2 text-2xl font-semibold text-slate-900">Profile</h1>
         <p className="mb-6 text-sm text-slate-600">Manage your personal information and account security.</p>
 

@@ -78,10 +78,10 @@ export default function AdminMessagesPage() {
                   </div>
                   <p className="mt-1 text-xs font-medium text-slate-700">{msg.subject}</p>
                   <p className="mt-1 text-xs text-slate-700 line-clamp-3">{msg.message}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{new Date(msg.created_at).toLocaleString()}</p>
+                  <p className="mt-1 text-xs text-slate-500">{new Date(msg.created_at).toLocaleString()}</p>
                 </div>
                 <div className="flex items-center gap-2 md:flex-col md:items-end">
-                  <Badge status={msg.is_read ? 'confirmed' : 'pending'} className="rounded-full px-2 py-0.5 text-[11px] font-medium" />
+                  <Badge status={msg.is_read ? 'confirmed' : 'pending'} className="rounded-full px-2 py-0.5 text-xs font-medium" />
                   <button type="button" onClick={() => toggleRead(msg)} disabled={toggling === msg.id} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed">
                     {toggling === msg.id ? <Spinner /> : `Mark as ${msg.is_read ? "unread" : "read"}`}
                   </button>

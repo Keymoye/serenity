@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { logger } from "@/lib/utils/logger";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
 import { listPublicServices } from "@/lib/application/service.service";
 
 export async function GET() {
@@ -15,8 +15,7 @@ export async function GET() {
     return NextResponse.json(services);
   } catch (error) {
     log.error("GET /api/services failed", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
-

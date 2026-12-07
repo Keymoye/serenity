@@ -4,7 +4,7 @@ interface SkeletonProps {
 }
 
 export function Skeleton({ variant = 'text', className = '' }: SkeletonProps) {
-  const base = 'animate-pulse rounded bg-slate-200';
+  const base = 'animate-pulse motion-reduce:animate-none rounded bg-slate-200';
   const map: Record<string,string> = {
     text: 'h-4 w-full',
     card: 'h-48 w-full',
@@ -16,7 +16,7 @@ export function Skeleton({ variant = 'text', className = '' }: SkeletonProps) {
 
 export function SkeletonRow() {
   return (
-    <div className="animate-pulse flex gap-4 p-4 border-b border-stone-100">
+    <div className="animate-pulse motion-reduce:animate-none flex gap-4 p-4 border-b border-stone-100">
       <div className="h-4 bg-slate-200 rounded w-24" />
       <div className="h-4 bg-slate-200 rounded w-32" />
       <div className="h-4 bg-slate-200 rounded w-20" />

@@ -1,13 +1,15 @@
 import type { Service, ServiceImage, ServiceImageAddInput } from "../../domain/service.types";
+import type { ServiceId, TherapistId } from "../../domain/brand";
+import { toServiceId, toTherapistId } from "../../domain/brand";
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 import { ADMIN_LIST_LIMIT } from "../../config/constants";
 
 export interface ServiceRepository {
   listActiveServices(): Promise<Service[]>;
   listPublicServiceSummaries(category?: string): Promise<
     Array<{
-      id: string;
+      id: ServiceId;
       name: string;
       category: string | null;
       duration_minutes: number | null;
@@ -16,20 +18,20 @@ export interface ServiceRepository {
       first_image_url: string | null;
     }>
   >;
-  getPublicServiceDetail(serviceId: string): Promise<{
+  getPublicServiceDetail(serviceId: ServiceId): Promise<{
     service: Service | null;
     images: ServiceImage[];
     therapists: Array<{
-      id: string;
+      id: TherapistId;
       name: string;
       title: string | null;
       photo_url: string | null;
       bio_short: string | null;
     }>;
   }>;
-  listTherapistsForService(serviceId: string): Promise<
+  listTherapistsForService(serviceId: ServiceId): Promise<
     Array<{
-      id: string;
+      id: TherapistId;
       name: string;
       title: string | null;
       photo_url: string | null;
@@ -37,9 +39,9 @@ export interface ServiceRepository {
       is_active?: boolean | null;
     }>
   >;
-  listServicesForTherapist(therapistId: string): Promise<
+  listServicesForTherapist(therapistId: TherapistId): Promise<
     Array<{
-      id: string;
+      id: ServiceId;
       name: string;
       category: string | null;
       duration_minutes: number | null;
@@ -51,16 +53,16 @@ export interface ServiceRepository {
     }>>;
   listAllServices(): Promise<Service[]>;
   createService(payload: Omit<Service, "id" | "updated_at">): Promise<Service>;
-  updateService(id: string, payload: Partial<Omit<Service, "id">>): Promise<Service>;
-  deleteService(id: string): Promise<void>;
-  isTherapistAssignedToService(serviceId: string, therapistId: string): Promise<boolean>;
-  assignServicesToTherapist(therapistId: string, serviceIds: string[]): Promise<void>;
-  assignTherapistsToService(serviceId: string, therapistIds: string[]): Promise<void>;
-  listAllServicesAdmin(): Promise<Array<{ id: string; name: string; category: string | null }>>;
-  listAllTherapistsAdmin(): Promise<Array<{ id: string; name: string; title: string | null }>>;
+  updateService(id: ServiceId, payload: Partial<Omit<Service, "id">>): Promise<Service>;
+  deleteService(id: ServiceId): Promise<void>;
+  isTherapistAssignedToService(serviceId: ServiceId, therapistId: TherapistId): Promise<boolean>;
+  assignServicesToTherapist(therapistId: TherapistId, serviceIds: ServiceId[]): Promise<void>;
+  assignTherapistsToService(serviceId: ServiceId, therapistIds: TherapistId[]): Promise<void>;
+  listAllServicesAdmin(): Promise<Array<{ id: ServiceId; name: string; category: string | null }>>;
+  listAllTherapistsAdmin(): Promise<Array<{ id: TherapistId; name: string; title: string | null }>>;
   addServiceImage(input: ServiceImageAddInput): Promise<ServiceImage>;
   deleteServiceImage(id: string): Promise<void>;
-  listServiceImages(serviceId: string): Promise<ServiceImage[]>;
+  listServiceImages(serviceId: ServiceId): Promise<ServiceImage[]>;
 }
 
 export function createServiceRepository(): ServiceRepository {
@@ -116,7 +118,7 @@ export function createServiceRepository(): ServiceRepository {
             (a.sort_order ?? 0) - (b.sort_order ?? 0)
           )
         return {
-          id: s.id,
+          id: toServiceId(s.id),
           name: s.name,
           category: s.category,
           duration_minutes: s.duration_minutes,
@@ -127,7 +129,7 @@ export function createServiceRepository(): ServiceRepository {
       });
     },
 
-    async getPublicServiceDetail(serviceId: string) {
+    async getPublicServiceDetail(serviceId: ServiceId) {
       const supabase = await getSupabaseAdminClient();
 
       const { data: service, error: serviceError } = await supabase
@@ -163,7 +165,7 @@ export function createServiceRepository(): ServiceRepository {
       if (therapistsError) throw therapistsError;
 
       type Therapist = {
-        id: string;
+        id: TherapistId;
         name: string;
         title: string | null;
         photo_url: string | null;
@@ -183,7 +185,7 @@ export function createServiceRepository(): ServiceRepository {
       };
     },
 
-    async listTherapistsForService(serviceId: string) {
+    async listTherapistsForService(serviceId: ServiceId) {
       const supabase = await getSupabaseUserClient();
       const { data, error } = await supabase
         .from("therapist_service")
@@ -191,14 +193,15 @@ export function createServiceRepository(): ServiceRepository {
         .eq("service_id", serviceId);
       if (error) throw error;
 
-      type Therapist = { id: string; name: string; title: string | null; photo_url: string | null; bio_short: string | null; is_active?: boolean | null };
+      type Therapist = { id: TherapistId; name: string; title: string | null; photo_url: string | null; bio_short: string | null; is_active?: boolean | null };
       type RawRow = { therapists: Therapist | null };
       const rows = (data ?? []) as unknown as RawRow[];
       return rows
         .map((r) => r.therapists)
         .filter((t): t is Therapist => Boolean(t));
     },
-    async listServicesForTherapist(therapistId: string) {
+
+    async listServicesForTherapist(therapistId: TherapistId) {
       const supabase = await getSupabaseUserClient();
       const { data, error } = await supabase
         .from("therapist_service")
@@ -209,7 +212,7 @@ export function createServiceRepository(): ServiceRepository {
 
       type ServiceRow = {
         services?: {
-          id: string;
+          id: ServiceId;
           name: string;
           category: string | null;
           duration_minutes: number | null;
@@ -221,7 +224,6 @@ export function createServiceRepository(): ServiceRepository {
         .map((r) => r.services)
         .filter((s): s is NonNullable<ServiceRow["services"]> => Boolean(s));
     },
-
 
     async listAllServices() {
       const supabase = await getSupabaseAdminClient();
@@ -276,12 +278,11 @@ export function createServiceRepository(): ServiceRepository {
     },
 
     async assignServicesToTherapist(
-      therapistId: string,
-      serviceIds: string[]
+      therapistId: TherapistId,
+      serviceIds: ServiceId[]
     ): Promise<void> {
       const supabase = await getSupabaseAdminClient();
 
-      // First delete all existing assignments for therapist
       const { error: deleteError } = await supabase
         .from('therapist_service')
         .delete()
@@ -289,10 +290,8 @@ export function createServiceRepository(): ServiceRepository {
 
       if (deleteError) throw deleteError;
 
-      // If no services to assign, we are done
       if (serviceIds.length === 0) return;
 
-      // Insert new assignments
       const rows = serviceIds.map((serviceId) => ({
         therapist_id: therapistId,
         service_id: serviceId,
@@ -306,12 +305,11 @@ export function createServiceRepository(): ServiceRepository {
     },
 
     async assignTherapistsToService(
-      serviceId: string,
-      therapistIds: string[]
+      serviceId: ServiceId,
+      therapistIds: TherapistId[]
     ): Promise<void> {
       const supabase = await getSupabaseAdminClient();
 
-      // First delete all existing assignments for service
       const { error: deleteError } = await supabase
         .from('therapist_service')
         .delete()
@@ -319,10 +317,8 @@ export function createServiceRepository(): ServiceRepository {
 
       if (deleteError) throw deleteError;
 
-      // If no therapists to assign, we are done
       if (therapistIds.length === 0) return;
 
-      // Insert new assignments
       const rows = therapistIds.map((therapistId) => ({
         service_id: serviceId,
         therapist_id: therapistId,
@@ -336,7 +332,7 @@ export function createServiceRepository(): ServiceRepository {
     },
 
     async listAllServicesAdmin(): Promise<
-      Array<{ id: string; name: string; category: string | null }>
+      Array<{ id: ServiceId; name: string; category: string | null }>
     > {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
@@ -345,11 +341,15 @@ export function createServiceRepository(): ServiceRepository {
         .order('name');
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).map((s: { id: string; name: string; category: string | null }) => ({
+        id: toServiceId(s.id),
+        name: s.name,
+        category: s.category,
+      }));
     },
 
     async listAllTherapistsAdmin(): Promise<
-      Array<{ id: string; name: string; title: string | null }>
+      Array<{ id: TherapistId; name: string; title: string | null }>
     > {
       const supabase = await getSupabaseAdminClient();
       const { data, error } = await supabase
@@ -358,10 +358,13 @@ export function createServiceRepository(): ServiceRepository {
         .order('name');
 
       if (error) throw error;
-      return data ?? [];
+      return (data ?? []).map((t: { id: string; name: string; title: string | null }) => ({
+        id: toTherapistId(t.id),
+        name: t.name,
+        title: t.title,
+      }));
     },
 
-    // Add a single image to service gallery
     async addServiceImage(
       input: ServiceImageAddInput
     ): Promise<ServiceImage> {
@@ -379,7 +382,6 @@ export function createServiceRepository(): ServiceRepository {
       return data
     },
 
-    // Delete a single image from service gallery
     async deleteServiceImage(id: string): Promise<void> {
       const supabase = await getSupabaseAdminClient()
       const { error } = await supabase
@@ -389,9 +391,8 @@ export function createServiceRepository(): ServiceRepository {
       if (error) throw error
     },
 
-    // List all images for a service (admin use)
     async listServiceImages(
-      serviceId: string
+      serviceId: ServiceId
     ): Promise<ServiceImage[]> {
       const supabase = await getSupabaseAdminClient()
       const { data, error } = await supabase
@@ -403,7 +404,6 @@ export function createServiceRepository(): ServiceRepository {
       return data ?? []
     },
 
-    // List all services with first image for admin
     async listAllServicesWithFirstImage(): Promise<Array<Service & {
       first_image_url: string | null
     }>> {
@@ -443,7 +443,7 @@ export function createServiceRepository(): ServiceRepository {
             (a.sort_order ?? 0) - (b.sort_order ?? 0)
           );
         return {
-          id: s.id,
+          id: toServiceId(s.id),
           name: s.name,
           category: s.category,
           duration_minutes: s.duration_minutes,
@@ -457,4 +457,3 @@ export function createServiceRepository(): ServiceRepository {
     },
   };
 }
-

@@ -150,7 +150,7 @@ function LoginContent() {
                 setError(null);
                 setMagicLinkSent(false);
               }}
-              className={activeTab === "magic-link" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900"}
+              className={activeTab === "magic-link" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"}
             >
               Magic Link
             </button>
@@ -163,7 +163,7 @@ function LoginContent() {
                 setActiveTab("password");
                 setError(null);
               }}
-              className={activeTab === "password" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900"}
+              className={activeTab === "password" ? "border-sky-600 text-sky-600" : "border-transparent text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"}
             >
               Password
             </button>
@@ -219,7 +219,6 @@ function LoginContent() {
                 onChange={handleChange("email")}
                 required
                 error={fieldErrors.email}
-                aria-describedby={fieldErrors.email ? "email-error" : undefined}
               />
 
               <Input
@@ -231,7 +230,6 @@ function LoginContent() {
                 onChange={handleChange("password")}
                 required
                 error={fieldErrors.password}
-                aria-describedby={fieldErrors.password ? "password-error" : undefined}
               />
 
               <Button type="submit" variant="primary" loading={loading} className="w-full">
@@ -242,10 +240,10 @@ function LoginContent() {
           )}
 
           <div className="mt-4 flex items-center justify-between text-xs text-slate-600">
-            <a href="/auth/register" className="hover:text-sky-700">
+            <a href="/auth/register" className="hover:text-sky-600">
               Create account
             </a>
-            <a href="/auth/reset-password" className="hover:text-sky-700">
+            <a href="/auth/reset-password" className="hover:text-sky-600">
               Forgot password?
             </a>
           </div>

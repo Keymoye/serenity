@@ -260,11 +260,11 @@ export function ImageUpload({
           </div>
           <div className="w-full bg-stone-100 
                           rounded-full h-1.5">
-            <div
-              className="bg-stone-800 h-1.5 rounded-full 
-                         transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
+              <div
+                className="bg-stone-800 h-1.5 rounded-full 
+                         transition-all duration-300 w-[var(--progress)]"
+                style={{ '--progress': `${progress}%` } as React.CSSProperties}
+              />
           </div>
         </div>
       )}

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
-import { pushToast } from "@/components/ui/Toast";
+import { useToast } from "@/components/ui/Toast";
 import { Avatar } from "@/components/ui/Avatar";
 import { ImageUpload } from "@/components/ui/ImageUpload";
 
@@ -18,6 +18,7 @@ interface Props {
 }
 
 export default function ProfileForm({ initialName, initialPhone, initialAvatarUrl, profileId, email }: Props) {
+  const pushToast = useToast();
   const router = useRouter();
   const [name, setName] = useState(initialName ?? "");
   const [phone, setPhone] = useState(initialPhone ?? "");

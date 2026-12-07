@@ -7,7 +7,20 @@
  * All colors use hex values (email clients don't support CSS variables).
  */
 
-// Design constants (inline, no CSS variables)
+/**
+ * Escapes HTML special characters to prevent injection.
+ * @param str - String to escape
+ * @returns HTML-escaped string
+ */
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 const COLORS = {
   sageGreen: "#7aaa6e",
   sageLight: "#eef4eb",
@@ -48,155 +61,77 @@ function baseTemplate(
     spaAddress?: string;
     spaPhone?: string;
     spaWebsite?: string;
-  } = {},
+  } = {}
 ): string {
-  const bgColor = options.backgroundColor || COLORS.bgCream;
-  const borderColor = options.borderColor || COLORS.sageGreen;
-  const spaName = options.spaName || "Serenity Spa";
-  const spaAddress = options.spaAddress || "123 Wellness Street, Your City";
-  const spaPhone = options.spaPhone || "+1 (555) 000-0000";
-  const spaWebsite = options.spaWebsite || "https://yourspa.com";
+  const { backgroundColor = COLORS.bgCream, borderColor = COLORS.sageGreen } = options;
+  const spaName = escapeHtml(options.spaName ?? "Serenity Spa");
+  const spaAddress = escapeHtml(options.spaAddress ?? "");
+  const spaPhone = escapeHtml(options.spaPhone ?? "");
+  const spaWebsite = escapeHtml(options.spaWebsite ?? "");
 
   return `<!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title}</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(title)}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: ${bgColor}; font-family: ${FONTS.body}; line-height: 1.6; color: ${COLORS.textDark};">
-  <table cellpadding="0" cellspacing="0" style="width: 100%; max-width: 600px; margin: 0 auto; padding: 20px;">
-    <tr>
-      <td>
-        <!-- Main card -->
-        <div style="background-color: white; border-top: 3px solid ${borderColor}; border-radius: 4px; padding: 40px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-          <!-- Header with spa name -->
-          <div style="text-align: center; margin-bottom: 30px; border-bottom: 1px solid ${COLORS.borderLight}; padding-bottom: 20px;">
-            <h1 style="margin: 0; font-family: ${FONTS.header}; font-size: 28px; color: ${borderColor}; font-weight: 400;">${spaName}</h1>
-          </div>
-
-          <!-- Content -->
-          <div style="margin-bottom: 40px;">
+<body style="margin:0;padding:0;background-color:${backgroundColor};font-family:${FONTS.body};">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+  <tr>
+    <td align="center" style="padding:40px 20px;">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="max-width:600px;background-color:#ffffff;border-top:4px solid ${borderColor};">
+        <tr>
+          <td style="padding:32px 24px 24px 24px;">
+            <h1 style="font-family:${FONTS.header};color:${COLORS.textDark};font-size:24px;margin:0 0 16px 0;">${escapeHtml(title)}</h1>
             ${content}
-          </div>
-
-          <!-- Footer with contact info -->
-          <div style="text-align: center; border-top: 1px solid ${COLORS.borderLight}; padding-top: 20px; margin-top: 40px;">
-            <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray};">
-              ${spaAddress}
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:24px;border-top:1px solid ${COLORS.borderLight};">
+            <p style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:12px;margin:0;">
+              ${spaName}<br>
+              ${spaAddress}<br>
+              ${spaPhone}<br>
+              ${spaWebsite}
             </p>
-            <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray};">
-              ${spaPhone}
-            </p>
-            <p style="margin: 0; font-size: 12px; color: ${COLORS.textGray};">
-              <a href="${spaWebsite}" style="color: ${borderColor}; text-decoration: none;">${spaWebsite}</a>
-            </p>
-          </div>
-        </div>
-      </td>
-    </tr>
-  </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
 </body>
 </html>`;
 }
 
 /**
- * Booking confirmation email to customer
+ * Booking confirmation email
  */
-export function bookingConfirmationTemplate(
-  data: {
-    customerName: string;
-    referenceCode: string;
-    serviceName: string;
-    therapistName: string | null;
-    appointmentDate: string; // e.g. "Monday, March 10, 2026"
-    appointmentTime: string; // e.g. "2:30 PM"
-    notes: string | null;
-    cancellationUrl: string;
-  } & BaseEmailData,
-): string {
+export function bookingConfirmationEmail(data: {
+  customerName: string;
+  serviceName: string;
+  therapistName: string;
+  dateTime: string;
+  durationMinutes: number;
+  price: number;
+  bookingReference: string;
+} & BaseEmailData): string {
+  const { customerName, serviceName, therapistName, dateTime, durationMinutes, price, bookingReference } = data;
   const content = `
-    <div>
-      <h2 style="margin: 0 0 20px 0; font-family: ${FONTS.header}; font-size: 24px; color: ${COLORS.sageGreen};">
-        Your booking is confirmed ✓
-      </h2>
-      
-      <p style="margin: 0 0 20px 0; font-size: 16px; color: ${COLORS.textDark};">
-        Hi ${data.customerName},
-      </p>
-      
-      <p style="margin: 0 0 25px 0; color: ${COLORS.textGray};">
-        Thank you for booking with us! We're looking forward to seeing you.
-      </p>
-
-      <!-- Reference code box -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; text-align: center; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Booking Reference
-        </p>
-        <p style="margin: 0; font-family: ${FONTS.mono}; font-size: 18px; color: ${COLORS.textDark}; font-weight: 600;">
-          ${data.referenceCode}
-        </p>
-      </div>
-
-      <!-- Details table -->
-      <table cellpadding="0" cellspacing="0" style="width: 100%; margin-bottom: 30px;">
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray}; width: 40%;">Service</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.serviceName}</td>
-        </tr>
-        ${
-          data.therapistName
-            ? `
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Therapist</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.therapistName}</td>
-        </tr>
-        `
-            : ""
-        }
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Date</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentDate}</td>
-        </tr>
-        <tr>
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Time</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentTime}</td>
-        </tr>
-      </table>
-
-      ${
-        data.notes
-          ? `
-      <!-- Notes section -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Special Requests
-        </p>
-        <p style="margin: 0; color: ${COLORS.textDark};">${data.notes}</p>
-      </div>
-      `
-          : ""
-      }
-
-      <p style="margin: 0 0 20px 0; color: ${COLORS.textGray};">
-        If you need to reschedule or cancel, you can do so here:
-      </p>
-
-      <!-- Cancel link -->
-      <div style="text-align: center; margin-bottom: 20px;">
-        <a href="${data.cancellationUrl}" style="display: inline-block; padding: 12px 24px; background-color: ${COLORS.sageGreen}; color: white; text-decoration: none; border-radius: 4px; font-weight: 500;">
-          Manage Your Booking
-        </a>
-      </div>
-
-      <p style="margin: 0; margin-top: 20px; font-size: 14px; color: ${COLORS.textGray};">
-        We're excited to welcome you!
-      </p>
-    </div>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">Hello ${escapeHtml(customerName)},</p>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 24px 0;">Your booking has been confirmed.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(therapistName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(dateTime)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Duration</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${durationMinutes} minutes</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Price</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">£${price.toFixed(2)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(bookingReference)}</td></tr>
+    </table>
+    <p style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;margin:0;">We look forward to seeing you.</p>
   `;
-
-  return baseTemplate(content, "Booking Confirmation", {
+  return baseTemplate(content, "Booking Confirmed", {
     spaName: data.spaName,
     spaAddress: data.spaAddress,
     spaPhone: data.spaPhone,
@@ -205,92 +140,30 @@ export function bookingConfirmationTemplate(
 }
 
 /**
- * Admin notification for new booking
+ * Booking reminder email
  */
-export function adminNewBookingTemplate(
-  data: {
-    referenceCode: string;
-    customerName: string;
-    customerEmail: string;
-    serviceName: string;
-    therapistName: string | null;
-    appointmentDate: string;
-    appointmentTime: string;
-    notes: string | null;
-  } & BaseEmailData,
-): string {
+export function bookingReminderEmail(data: {
+  customerName: string;
+  serviceName: string;
+  therapistName: string;
+  dateTime: string;
+  durationMinutes: number;
+  bookingReference: string;
+} & BaseEmailData): string {
+  const { customerName, serviceName, therapistName, dateTime, durationMinutes, bookingReference } = data;
   const content = `
-    <div>
-      <h2 style="margin: 0 0 20px 0; font-family: ${FONTS.header}; font-size: 24px; color: ${COLORS.sageGreen};">
-        New Booking Received
-      </h2>
-      
-      <p style="margin: 0 0 25px 0; color: ${COLORS.textGray};">
-        A new booking has been confirmed. Details below:
-      </p>
-
-      <!-- Reference code box -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; text-align: center; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Reference Code
-        </p>
-        <p style="margin: 0; font-family: ${FONTS.mono}; font-size: 18px; color: ${COLORS.textDark}; font-weight: 600;">
-          ${data.referenceCode}
-        </p>
-      </div>
-
-      <!-- Customer info -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Customer
-        </p>
-        <p style="margin: 0 0 4px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.customerName}</p>
-        <p style="margin: 0; color: ${COLORS.textDark};"><a href="mailto:${data.customerEmail}" style="color: ${COLORS.sageGreen}; text-decoration: none;">${data.customerEmail}</a></p>
-      </div>
-
-      <!-- Details table -->
-      <table cellpadding="0" cellspacing="0" style="width: 100%; margin-bottom: 30px;">
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray}; width: 40%;">Service</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.serviceName}</td>
-        </tr>
-        ${
-          data.therapistName
-            ? `
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Therapist</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.therapistName}</td>
-        </tr>
-        `
-            : ""
-        }
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Date</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentDate}</td>
-        </tr>
-        <tr>
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Time</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentTime}</td>
-        </tr>
-      </table>
-
-      ${
-        data.notes
-          ? `
-      <!-- Notes section -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Special Requests
-        </p>
-        <p style="margin: 0; color: ${COLORS.textDark};">${data.notes}</p>
-      </div>
-      `
-          : ""
-      }
-    </div>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">Hello ${escapeHtml(customerName)},</p>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 24px 0;">This is a reminder for your upcoming appointment.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(therapistName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(dateTime)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Duration</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${durationMinutes} minutes</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(bookingReference)}</td></tr>
+    </table>
+    <p style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;margin:0;">Please arrive 10 minutes early.</p>
   `;
-
-  return baseTemplate(content, "New Booking Notification", {
+  return baseTemplate(content, "Appointment Reminder", {
     spaName: data.spaName,
     spaAddress: data.spaAddress,
     spaPhone: data.spaPhone,
@@ -299,88 +172,119 @@ export function adminNewBookingTemplate(
 }
 
 /**
- * Admin alert for late cancellation (within 24 hours of appointment)
+ * Booking cancellation email
  */
-export function adminLateCancellationTemplate(
-  data: {
-    referenceCode: string;
-    customerName: string;
-    serviceName: string;
-    therapistName: string | null;
-    appointmentDate: string;
-    appointmentTime: string;
-    hoursUntilAppointment: number;
-  } & BaseEmailData,
-): string {
+export function bookingCancellationEmail(data: {
+  customerName: string;
+  serviceName: string;
+  therapistName: string;
+  dateTime: string;
+  bookingReference: string;
+} & BaseEmailData): string {
+  const { customerName, serviceName, therapistName, dateTime, bookingReference } = data;
   const content = `
-    <div>
-      <h2 style="margin: 0 0 20px 0; font-family: ${FONTS.header}; font-size: 24px; color: ${COLORS.amberBorder};">
-        ⚠️ Late Cancellation Alert
-      </h2>
-      
-      <p style="margin: 0 0 25px 0; color: ${COLORS.textDark}; font-weight: 500;">
-        A booking has been cancelled with less than 24 hours notice.
-      </p>
-
-      <!-- Hours until appointment (prominent) -->
-      <div style="background-color: ${COLORS.amberWarning}; border: 1px solid ${COLORS.amberBorder}; padding: 24px; border-radius: 4px; text-align: center; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 14px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Time Until Appointment
-        </p>
-        <p style="margin: 0; font-size: 32px; color: ${COLORS.amberBorder}; font-weight: bold;">
-          ${data.hoursUntilAppointment} ${data.hoursUntilAppointment === 1 ? "hour" : "hours"}
-        </p>
-      </div>
-
-      <!-- Reference code box -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; text-align: center; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Reference Code
-        </p>
-        <p style="margin: 0; font-family: ${FONTS.mono}; font-size: 18px; color: ${COLORS.textDark}; font-weight: 600;">
-          ${data.referenceCode}
-        </p>
-      </div>
-
-      <!-- Details table -->
-      <table cellpadding="0" cellspacing="0" style="width: 100%; margin-bottom: 30px;">
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray}; width: 40%;">Customer</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.customerName}</td>
-        </tr>
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Service</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.serviceName}</td>
-        </tr>
-        ${
-          data.therapistName
-            ? `
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Therapist</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.therapistName}</td>
-        </tr>
-        `
-            : ""
-        }
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Date</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentDate}</td>
-        </tr>
-        <tr>
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Time</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentTime}</td>
-        </tr>
-      </table>
-
-      <p style="margin: 0 0 15px 0; padding: 12px; background-color: ${COLORS.amberWarning}; border-radius: 4px; color: ${COLORS.textDark};">
-        <strong>Suggestion:</strong> Consider reopening this slot immediately to allow other customers to book.
-      </p>
-    </div>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">Hello ${escapeHtml(customerName)},</p>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 24px 0;">Your booking has been cancelled.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(therapistName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(dateTime)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(bookingReference)}</td></tr>
+    </table>
+    <p style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;margin:0;">You can book a new appointment anytime.</p>
   `;
+  return baseTemplate(content, "Booking Cancelled", {
+    spaName: data.spaName,
+    spaAddress: data.spaAddress,
+    spaPhone: data.spaPhone,
+    spaWebsite: data.spaWebsite,
+  });
+}
 
+/**
+ * Alias for emailService compatibility: booking confirmation template
+ */
+export function bookingConfirmationTemplate(data: {
+  to: string;
+  customerName: string;
+  referenceCode: string;
+  serviceName: string;
+  therapistName: string | null;
+  appointmentDate: string;
+  appointmentTime: string;
+  notes: string | null;
+  cancellationUrl: string;
+} & BaseEmailData): string {
+  return bookingConfirmationEmail({
+    customerName: data.customerName,
+    serviceName: data.serviceName,
+    therapistName: data.therapistName ?? "",
+    dateTime: `${data.appointmentDate} ${data.appointmentTime}`,
+    durationMinutes: 60,
+    price: 0,
+    bookingReference: data.referenceCode,
+    spaName: data.spaName,
+    spaAddress: data.spaAddress,
+    spaPhone: data.spaPhone,
+    spaWebsite: data.spaWebsite,
+  });
+}
+
+/**
+ * Alias for emailService compatibility: admin new booking notification template
+ */
+export function adminNewBookingTemplate(data: {
+  referenceCode: string;
+  customerName: string;
+  customerEmail: string;
+  serviceName: string;
+  therapistName: string | null;
+  appointmentDate: string;
+  appointmentTime: string;
+  notes: string | null;
+} & BaseEmailData): string {
+  const content = `
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">New booking received.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Customer</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.customerName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.therapistName ?? "")}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${data.appointmentDate} ${data.appointmentTime}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.referenceCode)}</td></tr>
+    </table>
+  `;
+  return baseTemplate(content, "New Booking", {
+    spaName: data.spaName,
+    spaAddress: data.spaAddress,
+    spaPhone: data.spaPhone,
+    spaWebsite: data.spaWebsite,
+  });
+}
+
+/**
+ * Alias for emailService compatibility: admin late cancellation alert template
+ */
+export function adminLateCancellationTemplate(data: {
+  referenceCode: string;
+  customerName: string;
+  serviceName: string;
+  therapistName: string | null;
+  appointmentDate: string;
+  appointmentTime: string;
+  hoursUntilAppointment: number;
+} & BaseEmailData): string {
+  const content = `
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">Late cancellation alert.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Customer</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.customerName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.therapistName ?? "")}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${data.appointmentDate} ${data.appointmentTime}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Hours until</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${data.hoursUntilAppointment}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.referenceCode)}</td></tr>
+    </table>
+  `;
   return baseTemplate(content, "Late Cancellation Alert", {
-    backgroundColor: COLORS.amberWarning,
-    borderColor: COLORS.amberBorder,
     spaName: data.spaName,
     spaAddress: data.spaAddress,
     spaPhone: data.spaPhone,
@@ -389,85 +293,27 @@ export function adminLateCancellationTemplate(
 }
 
 /**
- * Cancellation confirmation email to customer
+ * Alias for emailService compatibility: cancellation confirmation template
  */
-export function cancellationConfirmationTemplate(
-  data: {
-    customerName: string;
-    referenceCode: string;
-    serviceName: string;
-    therapistName: string | null;
-    appointmentDate: string;
-    appointmentTime: string;
-  } & BaseEmailData,
-): string {
+export function cancellationConfirmationTemplate(data: {
+  to: string;
+  customerName: string;
+  referenceCode: string;
+  serviceName: string;
+  therapistName: string | null;
+  appointmentDate: string;
+  appointmentTime: string;
+} & BaseEmailData): string {
   const content = `
-    <div>
-      <h2 style="margin: 0 0 20px 0; font-family: ${FONTS.header}; font-size: 24px; color: ${COLORS.textDark};">
-        Your booking has been cancelled
-      </h2>
-      
-      <p style="margin: 0 0 20px 0; font-size: 16px; color: ${COLORS.textDark};">
-        Hi ${data.customerName},
-      </p>
-      
-      <p style="margin: 0 0 20px 0; color: ${COLORS.textGray};">
-        Your booking has been successfully cancelled. The appointment slot has been released and is now available for other customers.
-      </p>
-
-      <!-- Reference code box -->
-      <div style="background-color: ${COLORS.sageLight}; padding: 16px; border-radius: 4px; text-align: center; margin-bottom: 30px;">
-        <p style="margin: 0 0 8px 0; font-size: 12px; color: ${COLORS.textGray}; text-transform: uppercase; letter-spacing: 1px;">
-          Cancelled Booking
-        </p>
-        <p style="margin: 0; font-family: ${FONTS.mono}; font-size: 18px; color: ${COLORS.textDark}; font-weight: 600;">
-          ${data.referenceCode}
-        </p>
-      </div>
-
-      <!-- Details table -->
-      <table cellpadding="0" cellspacing="0" style="width: 100%; margin-bottom: 30px;">
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray}; width: 40%;">Service</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.serviceName}</td>
-        </tr>
-        ${
-          data.therapistName
-            ? `
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Therapist</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.therapistName}</td>
-        </tr>
-        `
-            : ""
-        }
-        <tr style="border-bottom: 1px solid ${COLORS.borderLight};">
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Date</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentDate}</td>
-        </tr>
-        <tr>
-          <td style="padding: 12px 0; color: ${COLORS.textGray};">Time</td>
-          <td style="padding: 12px 0; color: ${COLORS.textDark}; font-weight: 500;">${data.appointmentTime}</td>
-        </tr>
-      </table>
-
-      <p style="margin: 0 0 20px 0; color: ${COLORS.textGray};">
-        If you'd like to rebook, we'd love to see you again!
-      </p>
-
-      <!-- Rebook link -->
-      <div style="text-align: center; margin-bottom: 20px;">
-        <a href="${data.spaWebsite}/book" style="display: inline-block; padding: 12px 24px; background-color: ${COLORS.sageGreen}; color: white; text-decoration: none; border-radius: 4px; font-weight: 500;">
-          View Available Services
-        </a>
-      </div>
-
-      <p style="margin: 0; margin-top: 20px; font-size: 14px; color: ${COLORS.textGray};">
-        Thank you for choosing ${data.spaName}. We hope to welcome you back soon.
-      </p>
-    </div>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 16px 0;">Hello ${escapeHtml(data.customerName)},</p>
+    <p style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:16px;margin:0 0 24px 0;">Your booking has been cancelled.</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-bottom:24px;">
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Service</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.serviceName)}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Therapist</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.therapistName ?? "")}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Date &amp; time</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${data.appointmentDate} ${data.appointmentTime}</td></tr>
+      <tr><td style="font-family:${FONTS.body};color:${COLORS.textGray};font-size:14px;padding:8px 0;">Reference</td><td style="font-family:${FONTS.body};color:${COLORS.textDark};font-size:14px;padding:8px 0;text-align:right;">${escapeHtml(data.referenceCode)}</td></tr>
+    </table>
   `;
-
   return baseTemplate(content, "Booking Cancelled", {
     spaName: data.spaName,
     spaAddress: data.spaAddress,

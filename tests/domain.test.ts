@@ -16,8 +16,39 @@ import {
   UnauthorizedError,
   InternalError,
 } from "@/lib/domain/errors";
+import {
+  PASSWORD_POLICY,
+  validatePassword,
+} from "@/lib/domain/validation";
 
 describe("domain layer – pure rules & schemas", () => {
+  //
+  // 0. password policy
+  //
+  describe("PASSWORD_POLICY / validatePassword", () => {
+    it("accepts a password meeting min length + letter + number", () => {
+      expect(validatePassword("secret123")).toBeNull();
+      expect(validatePassword("Abcdef12")).toBeNull();
+    });
+
+    it("rejects passwords shorter than the minimum", () => {
+      expect(validatePassword("a1")).toBe(PASSWORD_POLICY.minLengthMessage);
+      expect(validatePassword("")).toBe(PASSWORD_POLICY.minLengthMessage);
+    });
+
+    it("rejects passwords without a number", () => {
+      expect(validatePassword("secretword")).toBe(
+        PASSWORD_POLICY.complexityMessage
+      );
+    });
+
+    it("rejects passwords without a letter", () => {
+      expect(validatePassword("12345678")).toBe(
+        PASSWORD_POLICY.complexityMessage
+      );
+    });
+  });
+
   //
   // 1. validation schemas
   //

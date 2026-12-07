@@ -13,6 +13,7 @@
 
 ## Design system (Phase B of docs/FRONTEND_AUDIT.md, implemented)
 - Radius scale wired into `@theme`: `--radius-sm/md/lg/xl/2xl/full` (maps to `rounded-*`). Content-width scale: `--max-w-narrow/content/wide` (maps to `max-w-*`). Present in built CSS.
+- Spacing scale wired into `@theme`: `--spacing-1/2/3/4/5/6/8/10/12/16` (maps to `p-*`/`m-*`/`gap-*`/`space-*` utilities). Present in built CSS.
 - Muted-text contrast (F-014): `text-slate-400` → `text-slate-500` on body copy in admin empty states (therapists/services/bookings) and `ServiceCard` "No image" placeholder. `slate-400` kept only for decorative icons (e.g. AdminSidebar close X).
 - `motion-reduce` (F-020): `motion-reduce:animate-none` added to `Spinner` (`animate-spin`), `Skeleton`/`SkeletonRow` (`animate-pulse`), and `ServiceForm` gallery loader (`animate-pulse`).
 - Date/time locale (F-021): `formatDate`/`formatDateTime`/`formatTime` added to `lib/utils/format.ts` using `Intl` with `DATE_LOCALE = "en-GB"`; `lib/utils/dateUtils.ts` (`formatAppointmentDate`/`formatAppointmentTime`) now delegates to them — single source of truth.
@@ -65,16 +66,13 @@
 - Verified: `CI=1 npm test` (115 passed), `npm run typecheck`, `npm run build` all green.
 
 ## Auth security fixes (applied)
-
 - **V-01 Fixed — Logout clears browser session cookies**: `lib/infra/supabase/auth.repo.ts` `signOut()` now accepts `response?: NextResponse` and passes it to `getSupabaseServerAuthClient(response)` so `setAll` writes `Set-Cookie` clearing headers via `response.cookies.set()`. `lib/application/auth.service.ts` `logout()` accepts and forwards `response`. `app/api/auth/logout/route.ts` creates `NextResponse.redirect()` before calling `logout(undefined, response)` and returns that same response so clearing cookies reach the browser.
 - **V-02 Fixed — CSRF on all state-changing auth routes**: Added `verifyCsrfOrigin(origin, referer, host)` check to POST `/api/auth/login`, `/api/auth/logout`, `/api/auth/register`, `/api/auth/reset-password`, `/api/auth/reset-password/confirm`, `/api/auth/setup`, `/api/auth/magic-link`. Missing/mismatched Origin/Referer returns 403.
-- **V-03 Fixed — Token refresh cookie propagation outside middleware matcher**: `lib/infra/supabase/currentUser.ts` `getCurrentUserResult()` and both `cache()` wrappers accept optional `response?: NextResponse` and forward it to `getSupabaseServerAuthClient(response)`. `lib/services/authService.ts` `resolveGuard()`, `requireCustomer()`, `requireAdmin()` accept and forward `response`. All API routes using these guards (`/api/booking/confirm`, `/api/booking/lock`, `/api/profile`, `/api/profile/password`, `/api/profile/upload`, `/api/admin/bookings`, `/api/admin/messages`, `/api/admin/services`, `/api/admin/services/[id]/images`, `/api/admin/settings`, `/api/admin/time-slots`, `/api/admin/upload`, `/api/auth/setup`) create `NextResponse.next()` before the guard call and copy `response.headers` (including `Set-Cookie`) onto the final `NextResponse.json()` so refreshed session cookies reach the browser.
 
-## Auth consistency fixes (applied)
-
+## RC fixes (release candidate)
 - **RC-1 Fixed — Navbar/protected layout disagreement for users**: `lib/infra/supabase/currentUser.ts` `CurrentUser` interface now has `profile: AppProfile | null` and `profileIncomplete: boolean`. `AuthResult` `no-profile` variant includes `user: User`. `lib/services/authService.ts` `resolveGuard()` "null" mode returns `{ user, profile: null, profileIncomplete: true }` for `no-profile` instead of `null`. Protected "redirect"/"throw" modes still route `no-profile` to `/auth/setup`. Navbar and protected layouts now agree: both know the user is authenticated but needs profile setup.
 - **RC-2 Fixed — Navbar not reactive to auth state changes (within architectural constraints)**: No server/client component boundary is introduced. `CurrentUserNav` remains a Server Component rendering `SpaNavbar` directly. Cross-tab sign-in/sign-out is handled by existing `CrossTabAuthSync` client component in `app/layout.tsx` (full page refresh via `router.refresh()` / `router.push()`). `broadcastSignIn()` on login/magic-link notifies other tabs to refresh. Within the same tab, the navbar reflects the server-resolved session at render time and updates on navigation or refresh.
-- **RC-4 Fixed — Cross-tab sync missed the originating tab**: `lib/utils/authSync.ts` now maintains a `localListeners` set. `broadcastSignOut()`/` `broadcastSignIn()` notify local listeners directly (storage events don't fire in the writing tab). `subscribeToAuthSync()` registers handlers and cleans up on unsubscribe.
+- **RC-4 Fixed — Cross-tab sync missed the originating tab**: `lib/utils/authSync.ts` now maintains a `localListeners` set. `broadcastSignOut()`/`broadcastSignIn()` notify local listeners directly (storage events don't fire in the writing tab). `subscribeToAuthSync()` registers handlers and cleans up on unsubscribe.
 - **RC-4 related — Other tabs not notified on login**: `app/(auth)/auth/login/page.tsx` calls `broadcastSignIn()` after successful password and magic link submission so other tabs refresh server components and show authenticated UI.
 - **SpaNavbar** handles `profile: null` with `profileIncomplete` flag — shows "Complete your profile" nudge instead of fabricated customer links.
 - **RC-5 Fixed — OAuth callback host mismatch drops session cookie**: `app/auth/callback/route.ts` now derives the redirect `origin` from the request `Host` header instead of `request.url`. Next.js normalizes `request.url` (`127.0.0.1` -> `localhost`), which flipped the redirect `Location` host while the Supabase SSR session cookie (host-only for the actual connection host) was set on the `127.0.0.1` response. The browser then navigated to `localhost`, dropped the cookie, and middleware logged `AuthSessionMissingError`. `middleware.ts` likewise preserves the actual `Host` header on `req.nextUrl` before redirecting so redirects never flip hosts. `NEXT_PUBLIC_APP_URL` must match the host users actually connect to (`http://127.0.0.1:3000` in dev).
@@ -84,3 +82,10 @@
 - 13 documents (00–12): feature catalogue, functional/non-functional requirements, roles matrix, business rules, journeys, MVP scope, prioritization matrix, roadmap, dependency map, risks/assumptions, acceptance criteria.
 - No application code in this pack; it is the input to PRD/architecture/DB/API/UI design. Feature IDs FR-001–FR-138, rules BR-001–BR-096.
 - MVP scope: 34 features (~31 already built); payments, rooms, staff logins and reporting are postponed to Phases 2–4.
+
+## Merge conflict resolution (this session)
+- All `<<<<<<<` / `=======` / `>>>>>>>` conflict markers removed from source files. LOCAL side kept everywhere; REMOTE side discarded.
+- `app/globals.css` resolved to keep the full `@theme` design-system tokens (brand/spa colors, fonts, radius, max-width scales).
+- `components/auth/OAuthButtons.tsx` now exports both `getBrowserClient()` (singleton) and `OAuthButtons()` component.
+- `lib/infra/supabase/storage.repo.ts` interface uses `upload`/`delete` method names matching API route callers.
+- `app/api/admin/therapists/route.ts` PUT/DELETE read `id` from request body (collection-level route, no `[id]` param).

@@ -15,6 +15,7 @@ function createDeps(overrides: Partial<BookingDependencies> = {}): BookingDepend
   return {
     timeSlotRepo: {
       findForTherapistOnDate: vi.fn().mockResolvedValue([]),
+      findForServiceOnDate: vi.fn().mockResolvedValue([]),
       lockSlot: vi.fn().mockResolvedValue(true),
       tryMarkAsBooked: vi.fn().mockResolvedValue(true),
       setAvailable: vi.fn().mockResolvedValue(undefined),
@@ -71,6 +72,22 @@ describe("booking.service", () => {
     vi.useRealTimers();
   });
 
+  it("getAvailability queries the requested calendar day verbatim (no UTC round-trip)", async () => {
+    const deps = createDeps();
+    await getAvailability(
+      { serviceId: toServiceId("s1"), date: "2026-03-05" },
+      { userId: "u1" },
+      deps,
+    );
+    // The day key must be used as-is. Round-tripping through `new Date(...)`
+    // shifts it back a day in negative-offset timezones and returns no slots.
+    expect(deps.timeSlotRepo.findForServiceOnDate).toHaveBeenCalledWith(
+      "s1",
+      "2026-03-05T00:00:00.000Z",
+      "2026-03-05T23:59:59.999Z",
+    );
+  });
+
   it("lockSlot throws ValidationError when missing timeSlotId", async () => {
     const deps = createDeps();
     await expect(
@@ -89,7 +106,7 @@ describe("booking.service", () => {
     );
   });
 
-it("lockSlot throws ConflictError SLOT_TAKEN when repo can't lock", async () => {
+  it("lockSlot throws ConflictError SLOT_TAKEN when repo can't lock", async () => {
     const deps = createDeps();
     deps.timeSlotRepo.lockSlot = vi.fn().mockResolvedValue(false);
 
@@ -98,7 +115,7 @@ it("lockSlot throws ConflictError SLOT_TAKEN when repo can't lock", async () => 
     ).rejects.toMatchObject({ code: "SLOT_TAKEN" });
   });
 
-it("confirmBooking gates with atomic slot update", async () => {
+  it("confirmBooking gates with atomic slot update", async () => {
     const deps = createDeps();
     deps.timeSlotRepo.tryMarkAsBooked = vi.fn().mockResolvedValue(false);
 
@@ -140,7 +157,7 @@ it("confirmBooking gates with atomic slot update", async () => {
     ).rejects.toMatchObject({ code: "SLOT_ALREADY_BOOKED" });
   });
 
-it("confirmBooking rolls back slot availability when insert fails", async () => {
+  it("confirmBooking rolls back slot availability when insert fails", async () => {
     const deps = createDeps();
     deps.bookingRepo.createBooking = vi.fn().mockRejectedValue(new Error("db down"));
 
@@ -294,7 +311,7 @@ it("confirmBooking rolls back slot availability when insert fails", async () => 
     expect(slots.map((s) => s.id)).toEqual(["free", "mine", "theirs-expired"]);
   });
 
-it("getAvailability throws THERAPIST_NOT_ASSIGNED when therapist not linked", async () => {
+  it("getAvailability throws THERAPIST_NOT_ASSIGNED when therapist not linked", async () => {
     const deps = createDeps();
     deps.serviceRepo.isTherapistAssignedToService = vi.fn().mockResolvedValue(false);
 
@@ -305,6 +322,54 @@ it("getAvailability throws THERAPIST_NOT_ASSIGNED when therapist not linked", as
         deps,
       ),
     ).rejects.toMatchObject({ code: "THERAPIST_NOT_ASSIGNED" });
+  });
+
+  it("getAvailability hides a slot locked by another user", async () => {
+    const deps = createDeps();
+    const future = new Date(Date.now() + 30_000).toISOString();
+    deps.timeSlotRepo.findForTherapistOnDate = vi.fn().mockResolvedValue([
+      {
+        id: toTimeSlotId("ts1"),
+        therapist_id: toTherapistId("t1"),
+        start_time: "2026-03-03T10:00:00.000Z",
+        end_time: "2026-03-03T10:30:00.000Z",
+        is_available: true,
+        locked_until: future,
+        locked_by: "someone-else",
+      },
+    ]);
+    deps.serviceRepo.isTherapistAssignedToService = vi.fn().mockResolvedValue(true);
+
+    const slots = await getAvailability(
+      { serviceId: toServiceId("s1"), therapistId: toTherapistId("t1"), date: "2026-03-03" },
+      { userId: "u1" },
+      deps,
+    );
+    expect(slots).toEqual([]);
+  });
+
+  it("getAvailability shows a slot locked by the current user", async () => {
+    const deps = createDeps();
+    const future = new Date(Date.now() + 30_000).toISOString();
+    deps.timeSlotRepo.findForTherapistOnDate = vi.fn().mockResolvedValue([
+      {
+        id: toTimeSlotId("ts1"),
+        therapist_id: toTherapistId("t1"),
+        start_time: "2026-03-03T10:00:00.000Z",
+        end_time: "2026-03-03T10:30:00.000Z",
+        is_available: true,
+        locked_until: future,
+        locked_by: "u1",
+      },
+    ]);
+    deps.serviceRepo.isTherapistAssignedToService = vi.fn().mockResolvedValue(true);
+
+    const slots = await getAvailability(
+      { serviceId: toServiceId("s1"), therapistId: toTherapistId("t1"), date: "2026-03-03" },
+      { userId: "u1" },
+      deps,
+    );
+    expect(slots.map((s) => s.id)).toEqual([toTimeSlotId("ts1")]);
   });
 
   it("listCustomerBookings calls repository with profile id", async () => {

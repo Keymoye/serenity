@@ -4,6 +4,9 @@ import React, { useState, useEffect } from "react";
 import { postJson, apiFetch } from "@/lib/utils/api";
 import { Spinner } from "@/components/ui/Spinner";
 import { ImageUpload } from "@/components/ui/ImageUpload";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { TextArea } from "@/components/ui/TextArea";
 import { logger } from "@/lib/utils/logger";
 import type { AdminServiceInput } from "@/lib/utils/validation";
 import { adminServiceSchema } from "@/lib/utils/validation";
@@ -47,11 +50,9 @@ export default function ServiceForm({ initial, onSaved }: Props) {
     async function load() {
       setLoadingTherapists(true);
       try {
-        // Load all available therapists
         const data = await apiFetch<{ therapists: Array<{ id: string; name: string; title: string | null }> }>('/api/admin/services?forAssignment=true');
         setAllTherapists(data.therapists ?? []);
 
-        // If editing, load current assignments
         if (initial?.id) {
           const assignData = await apiFetch<Array<{ id: string }>>(`/api/services/${initial.id}/therapists`);
           const currentIds = assignData.map((t: { id: string }) => t.id);
@@ -59,7 +60,6 @@ export default function ServiceForm({ initial, onSaved }: Props) {
         }
       } catch (err) {
         logger.error('Failed to load therapist data', err);
-        // silently fail — assignments are not critical
       } finally {
         setLoadingTherapists(false);
       }
@@ -168,144 +168,82 @@ export default function ServiceForm({ initial, onSaved }: Props) {
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       {error && <div className="rounded bg-red-50 p-2 text-sm text-red-700">{error}</div>}
-      <div>
-        <label htmlFor="name" className="block text-sm font-medium text-slate-700">Name</label>
-        <input 
-          id="name"
-          value={name} 
-          onChange={(e) => {
-            setName(e.target.value)
-            if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }))
-          }} 
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-            fieldErrors.name 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-gray-200 focus:ring-stone-300'
-          }`}
-          aria-describedby={fieldErrors.name ? "name-error" : undefined}
-        />
-        {fieldErrors.name && (
-          <p id="name-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.name}
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="category" className="block text-sm font-medium text-slate-700">Category</label>
-        <input 
-          id="category"
-          value={category ?? ""} 
-          onChange={(e) => {
-            setCategory(e.target.value)
-            if (fieldErrors.category) setFieldErrors(prev => ({ ...prev, category: '' }))
-          }} 
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-            fieldErrors.category 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-gray-200 focus:ring-stone-300'
-          }`}
-          aria-describedby={fieldErrors.category ? "category-error" : undefined}
-        />
-        {fieldErrors.category && (
-          <p id="category-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.category}
-          </p>
-        )}
-      </div>
-      <div>
-        <label htmlFor="description" className="block text-sm font-medium text-stone-700">
-          Description
-        </label>
-        <textarea
-          id="description"
-          value={description}
-          onChange={(e) => {
-            setDescription(e.target.value)
-            if (fieldErrors.description) setFieldErrors(prev => ({ ...prev, description: '' }))
-          }}
-          rows={3}
-          placeholder="Describe this service..."
-          className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 resize-none ${
-            fieldErrors.description 
-              ? 'border-red-400 focus:ring-red-300' 
-              : 'border-stone-200 focus:ring-stone-300'
-          }`}
-          aria-describedby={fieldErrors.description ? "description-error" : undefined}
-        />
-        {fieldErrors.description && (
-          <p id="description-error" className="mt-1 text-xs text-red-600" role="alert">
-            {fieldErrors.description}
-          </p>
-        )}
-      </div>
+      <Input
+        id="name"
+        label="Name"
+        value={name}
+        onChange={(e) => {
+          setName(e.target.value)
+          if (fieldErrors.name) setFieldErrors(prev => ({ ...prev, name: '' }))
+        }}
+        error={fieldErrors.name || undefined}
+        required
+      />
+      <Input
+        id="category"
+        label="Category"
+        value={category ?? ""}
+        onChange={(e) => {
+          setCategory(e.target.value)
+          if (fieldErrors.category) setFieldErrors(prev => ({ ...prev, category: '' }))
+        }}
+        error={fieldErrors.category || undefined}
+      />
+      <TextArea
+        id="description"
+        label="Description"
+        value={description}
+        onChange={(e) => {
+          setDescription(e.target.value)
+          if (fieldErrors.description) setFieldErrors(prev => ({ ...prev, description: '' }))
+        }}
+        error={fieldErrors.description || undefined}
+        rows={3}
+        placeholder="Describe this service..."
+      />
 
       {/* Gallery images */}
       <div className="space-y-3">
         <div>
-          <label className="block text-sm font-medium
-                        text-stone-700">
+          <label className="block text-xs font-medium uppercase tracking-wide text-slate-700">
             Gallery images
           </label>
           <p className="text-xs text-slate-500 mt-0.5">
-            Multiple images shown on the service
-            detail page
+            Multiple images shown on the service detail page
           </p>
         </div>
 
         {!initial?.id ? (
-          <p className="text-xs text-slate-500
-                    bg-stone-50 rounded-xl p-3">
-            Save the service first to add
-            gallery images.
+          <p className="text-xs text-slate-500 bg-stone-50 rounded-xl p-3">
+            Save the service first to add gallery images.
           </p>
         ) : galleryLoading ? (
-          <div className="h-20 bg-stone-50
-                      rounded-xl animate-pulse motion-reduce:animate-none" />
+          <div className="h-20 bg-stone-50 rounded-xl animate-pulse motion-reduce:animate-none" />
         ) : (
           <div className="space-y-3">
-            {/* Existing gallery images */}
             {galleryImages.length > 0 && (
               <div className="grid grid-cols-3 gap-2">
                 {galleryImages.map((img) => (
                   <div key={img.id}
-                       className="relative aspect-square
-                                      overflow-hidden rounded-xl
-                                      bg-stone-100 group">
+                       className="relative aspect-square overflow-hidden rounded-xl bg-stone-100 group">
                     <div className="relative w-full h-full">
                       <Image
                         src={img.image_url}
                         alt=""
                         fill
                         className="object-cover"
-                        style={{ objectFit: 'cover' }}
                       />
                     </div>
                     <button
                       type="button"
-                      onClick={() =>
-                        handleGalleryDelete(img.id)
-                      }
-                      className="absolute top-1 right-1
-                                 bg-white/90 hover:bg-red-50
-                                 text-stone-500
-                                 hover:text-red-600
-                                 rounded-full p-1
-                                 opacity-0 group-hover:opacity-100
-                                 transition-all shadow-sm
-                                 border border-stone-200"
+                      onClick={() => handleGalleryDelete(img.id)}
+                      className="absolute top-1 right-1 bg-white/90 hover:bg-red-50 text-stone-500 hover:text-red-600 rounded-full p-1 opacity-0 group-hover:opacity-100 transition-all shadow-sm border border-stone-200"
                     >
-                      <svg width="12" height="12"
-                           viewBox="0 0 24 24"
-                           fill="none"
-                           stroke="currentColor"
-                           strokeWidth="2.5"
-                           strokeLinecap="round">
-                        <line x1="18" y1="6"
-                              x2="6" y2="18"/>
-                        <line x1="6" y1="6"
-                              x2="18" y2="18"/>
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
                       </svg>
                     </button>
                   </div>
@@ -313,7 +251,6 @@ export default function ServiceForm({ initial, onSaved }: Props) {
               </div>
             )}
 
-            {/* Upload new gallery image */}
             {galleryImages.length < MAX_GALLERY_IMAGES && (
               <ImageUpload
                 currentUrl={null}
@@ -334,64 +271,42 @@ export default function ServiceForm({ initial, onSaved }: Props) {
           </div>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <label htmlFor="duration" className="block text-sm font-medium text-slate-700">Duration (mins)</label>
-          <input 
-            id="duration"
-            value={duration} 
-            onChange={(e) => {
-              setDuration(e.target.value)
-              if (fieldErrors.duration_minutes) setFieldErrors(prev => ({ ...prev, duration_minutes: '' }))
-            }} 
-            type="number" 
-            className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-              fieldErrors.duration_minutes 
-                ? 'border-red-400 focus:ring-red-300' 
-                : 'border-gray-200 focus:ring-stone-300'
-            }`}
-            aria-describedby={fieldErrors.duration_minutes ? "duration-error" : undefined}
-          />
-          {fieldErrors.duration_minutes && (
-            <p id="duration-error" className="mt-1 text-xs text-red-600" role="alert">
-              {fieldErrors.duration_minutes}
-            </p>
-          )}
-        </div>
-        <div>
-          <label htmlFor="price" className="block text-sm font-medium text-slate-700">Price</label>
-          <input 
-            id="price"
-            value={price} 
-            onChange={(e) => {
-              setPrice(e.target.value)
-              if (fieldErrors.price) setFieldErrors(prev => ({ ...prev, price: '' }))
-            }} 
-            type="number" 
-            step="0.01" 
-            className={`mt-1 block w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${
-              fieldErrors.price 
-                ? 'border-red-400 focus:ring-red-300' 
-                : 'border-gray-200 focus:ring-stone-300'
-            }`}
-            aria-describedby={fieldErrors.price ? "price-error" : undefined}
-          />
-          {fieldErrors.price && (
-            <p id="price-error" className="mt-1 text-xs text-red-600" role="alert">
-              {fieldErrors.price}
-            </p>
-          )}
-        </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Input
+          id="duration"
+          label="Duration (mins)"
+          type="number"
+          value={duration}
+          onChange={(e) => {
+            setDuration(e.target.value)
+            if (fieldErrors.duration_minutes) setFieldErrors(prev => ({ ...prev, duration_minutes: '' }))
+          }}
+          error={fieldErrors.duration_minutes || undefined}
+        />
+        <Input
+          id="price"
+          label="Price"
+          type="number"
+          step="0.01"
+          value={price}
+          onChange={(e) => {
+            setPrice(e.target.value)
+            if (fieldErrors.price) setFieldErrors(prev => ({ ...prev, price: '' }))
+          }}
+          error={fieldErrors.price || undefined}
+        />
       </div>
+
       <div className="flex items-center gap-2">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-slate-700">
           <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           <span className="text-sm text-slate-700">Active</span>
         </label>
       </div>
+
       <div>
-        <label className="block text-sm font-medium 
-                           text-stone-700 mb-2">
+        <label className="block text-xs font-medium uppercase tracking-wide text-slate-700 mb-1">
           Therapists who offer this service
         </label>
         {loadingTherapists ? (
@@ -403,27 +318,19 @@ export default function ServiceForm({ initial, onSaved }: Props) {
             No therapists available
           </p>
         ) : (
-          <div className="space-y-2 max-h-48 
-                          overflow-y-auto border 
-                          border-stone-200 rounded-xl p-3">
+          <div className="space-y-2 max-h-48 overflow-y-auto border border-slate-200 rounded-xl p-3">
             {allTherapists.map((therapist) => (
               <label
                 key={therapist.id}
-                className="flex items-center gap-3 
-                           cursor-pointer group"
+                className="flex items-center gap-3 cursor-pointer group"
               >
                 <input
                   type="checkbox"
-                  checked={selectedTherapistIds.includes(
-                    therapist.id
-                  )}
+                  checked={selectedTherapistIds.includes(therapist.id)}
                   onChange={() => toggleTherapist(therapist.id)}
-                  className="h-4 w-4 rounded border-stone-300 
-                             text-stone-800 
-                             focus:ring-stone-500"
+                  className="h-4 w-4 rounded border-slate-300 text-slate-800 focus:ring-brand-500"
                 />
-                <span className="text-sm text-stone-700 
-                                 group-hover:text-stone-900">
+                <span className="text-sm text-stone-700 group-hover:text-stone-900">
                   {therapist.name}
                   {therapist.title && (
                     <span className="text-slate-500 ml-1">
@@ -436,10 +343,16 @@ export default function ServiceForm({ initial, onSaved }: Props) {
           </div>
         )}
       </div>
+
       <div>
-        <button type="submit" disabled={loading} className="inline-flex items-center rounded-md bg-slate-900 px-3 py-1 text-sm text-white disabled:opacity-60">
+        <Button
+          type="submit"
+          disabled={loading}
+          variant="primary"
+          size="sm"
+        >
           {loading ? (<><Spinner size={4} /> Saving...</>) : initial ? "Update" : "Create"}
-        </button>
+        </Button>
       </div>
     </form>
   );

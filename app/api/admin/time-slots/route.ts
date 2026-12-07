@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { NextResponse } from "next/server";
+import { NextResponse, NextRequest } from "next/server";
 import { logger } from "@/lib/utils/logger";
 import { mapErrorToResponse } from "@/lib/utils/errorMapper";
 import { requireAdmin } from "@/lib/services/authService";
@@ -8,23 +8,15 @@ import { listTimeSlotsAdmin, createTimeSlotAdmin, updateTimeSlotAdmin, deleteTim
 
 export async function GET() {
   const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "admin.timeSlots.GET" });
+  const log = logger.withContext({ correlationId, route: "timeSlots.GET" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
-    const slots = await listTimeSlotsAdmin({ userId: current.user.id, role: current.profile!.role });
-    return NextResponse.json(
-      (slots ?? []).map((s) => ({
-        id: s.id,
-        therapist_id: s.therapist_id,
-        start_time: s.start_time,
-        end_time: s.end_time,
-        is_available: s.is_available,
-      })),
-      { headers: response.headers }
-    );
+    const current = await requireAdmin();
+    const slots = await listTimeSlotsAdmin({
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json(slots);
   } catch (error) {
     log.error("GET /api/admin/time-slots failed", error);
     const { status, body } = mapErrorToResponse(error);
@@ -32,29 +24,19 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "admin.timeSlots.POST" });
+  const log = logger.withContext({ correlationId, route: "timeSlots.POST" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
+    const current = await requireAdmin();
     const body = await req.json();
-    const parsed = adminTimeSlotCreateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    await createTimeSlotAdmin(
-      parsed.data,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-
-    return NextResponse.json({ success: true }, { status: 201, headers: response.headers });
+    const input = adminTimeSlotCreateSchema.parse(body);
+    await createTimeSlotAdmin(input, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json({ success: true }, { status: 201 });
   } catch (error) {
     log.error("POST /api/admin/time-slots failed", error);
     const { status, body } = mapErrorToResponse(error);
@@ -62,57 +44,19 @@ export async function POST(req: Request) {
   }
 }
 
-export async function DELETE(req: Request) {
+export async function PUT(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "admin.timeSlots.DELETE" });
+  const log = logger.withContext({ correlationId, route: "timeSlots.PUT" });
 
   try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
+    const current = await requireAdmin();
     const body = await req.json();
-    const parsed = adminTimeSlotDeleteSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    await deleteTimeSlotAdmin(
-      parsed.data.id,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-    return NextResponse.json({ success: true }, { headers: response.headers });
-  } catch (error) {
-    log.error("DELETE /api/admin/time-slots failed", error);
-    const { status, body } = mapErrorToResponse(error);
-    return NextResponse.json(body, { status });
-  }
-}
-
-export async function PUT(req: Request) {
-  const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "admin.timeSlots.PUT" });
-
-  try {
-    const response = NextResponse.next();
-    const current = await requireAdmin(undefined, response);
-
-    const body = await req.json();
-    const parsed = adminTimeSlotUpdateSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "Invalid input." } },
-        { status: 400 },
-      );
-    }
-
-    await updateTimeSlotAdmin(
-      parsed.data,
-      { userId: current.user.id, role: current.profile!.role },
-    );
-    return NextResponse.json({ success: true }, { headers: response.headers });
+    const input = adminTimeSlotUpdateSchema.parse(body);
+    await updateTimeSlotAdmin(input, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json({ success: true });
   } catch (error) {
     log.error("PUT /api/admin/time-slots failed", error);
     const { status, body } = mapErrorToResponse(error);
@@ -120,3 +64,22 @@ export async function PUT(req: Request) {
   }
 }
 
+export async function DELETE(req: NextRequest) {
+  const correlationId = randomUUID();
+  const log = logger.withContext({ correlationId, route: "timeSlots.DELETE" });
+
+  try {
+    const current = await requireAdmin();
+    const body = await req.json();
+    const input = adminTimeSlotDeleteSchema.parse(body);
+    await deleteTimeSlotAdmin(input.id, {
+      userId: current.user.id,
+      role: current.profile!.role,
+    });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    log.error("DELETE /api/admin/time-slots failed", error);
+    const { status, body } = mapErrorToResponse(error);
+    return NextResponse.json(body, { status });
+  }
+}

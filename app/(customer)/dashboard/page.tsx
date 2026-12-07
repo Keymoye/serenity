@@ -175,8 +175,7 @@ export default async function DashboardPage() {
         />
 
         {/* User summary strip */}
-        <div className="mx-auto max-w-content px-4
-          -mt-6 relative z-10">
+        <div className="mx-auto max-w-content px-4">
           <div className="rounded-2xl bg-white
             shadow-sm border border-slate-100
             px-6 py-4 flex items-center gap-4">

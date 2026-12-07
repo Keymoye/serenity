@@ -3,6 +3,9 @@
 import { useState, useEffect } from "react"
 import { ImageUpload } from "@/components/ui/ImageUpload"
 import { Skeleton } from "@/components/ui/Skeleton"
+import { Input } from "@/components/ui/Input"
+import { TextArea } from "@/components/ui/TextArea"
+import { Button } from "@/components/ui/Button"
 
 type SettingsForm = {
   spa_name: string
@@ -126,24 +129,20 @@ export default function AdminSettingsPage() {
                       justify-between">
         <div>
           <h1 className="text-2xl font-semibold
-                         text-stone-800">
+                         text-slate-900">
             Site Settings
           </h1>
-          <p className="text-sm text-stone-500 mt-1">
+          <p className="text-sm text-slate-500 mt-1">
             Control what visitors see on your website
           </p>
         </div>
-        <button
-          onClick={() => handleSave()}
+        <Button
+          onClick={handleSave}
           disabled={saving}
-          className="px-5 py-2.5 bg-stone-800
-                     text-white text-sm font-medium
-                     rounded-xl hover:bg-stone-700
-                     disabled:opacity-50
-                     transition-colors"
+          variant="primary"
         >
           {saving ? 'Saving...' : saved ? '✓ Saved' : 'Save all'}
-        </button>
+        </Button>
       </div>
 
       {error && (
@@ -154,72 +153,58 @@ export default function AdminSettingsPage() {
       )}
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold
-                       text-stone-500 uppercase
-                       tracking-wide">
+        <h2 className="text-lg font-semibold text-slate-900">
           Brand
         </h2>
         <div className="space-y-4 bg-white border
-                        border-stone-100 rounded-2xl p-5">
+                        border-slate-200 rounded-2xl p-5">
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               Spa name
             </label>
-            <input
-              type="text"
+            <Input
+              id="spa_name"
               value={form.spa_name}
               onChange={(e) => update('spa_name', e.target.value)}
-              className="w-full px-4 py-2.5 border
-                         border-stone-200 rounded-xl text-sm
-                         focus:outline-none focus:ring-2
-                         focus:ring-stone-300"
+              required
             />
           </div>
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               Tagline
             </label>
-            <textarea
+            <Input
+              id="tagline"
               value={form.tagline}
               onChange={(e) => update('tagline', e.target.value)}
-              rows={3}
-              className="w-full px-4 py-2.5 border
-                         border-stone-200 rounded-xl text-sm
-                         focus:outline-none focus:ring-2
-                         focus:ring-stone-300 resize-none"
             />
           </div>
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               About story
             </label>
-            <textarea
+            <TextArea
+              id="about_story"
               value={form.about_story}
               onChange={(e) => update('about_story', e.target.value)}
               rows={5}
-              className="w-full px-4 py-2.5 border
-                         border-stone-200 rounded-xl text-sm
-                         focus:outline-none focus:ring-2
-                         focus:ring-stone-300 resize-none"
             />
           </div>
         </div>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold
-                       text-stone-500 uppercase
-                       tracking-wide">
+        <h2 className="text-lg font-semibold text-slate-900">
           Images
         </h2>
         <div className="space-y-6 bg-white border
-                        border-stone-100 rounded-2xl p-5">
+                        border-slate-200 rounded-2xl p-5">
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               Hero image (landing page)
             </label>
             <ImageUpload
@@ -232,7 +217,7 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               About page image
             </label>
             <ImageUpload
@@ -247,166 +232,141 @@ export default function AdminSettingsPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold
-                       text-stone-500 uppercase
-                       tracking-wide">
+        <h2 className="text-lg font-semibold text-slate-900">
           Contact
         </h2>
         <div className="space-y-4 bg-white border
-                        border-stone-100 rounded-2xl p-5">
+                        border-slate-200 rounded-2xl p-5">
           {[
             { key: 'phone', label: 'Phone number',
-              placeholder: '+1 555 000 0000' },
+              placeholder: '+1 555 000 0000', type: 'tel' },
             { key: 'email', label: 'Email address',
-              placeholder: 'hello@yourspa.com' },
+              placeholder: 'hello@yourspa.com', type: 'email' },
             { key: 'address', label: 'Physical address',
-              placeholder: '123 Main St, City' },
-          ].map(({ key, label, placeholder }) => (
+              placeholder: '123 Main St, City', type: 'text' },
+          ].map(({ key, label, placeholder, type }) => (
             <div key={key}>
               <label className="block text-sm font-medium
-                                text-stone-700 mb-1.5">
+                                text-slate-700 mb-1">
                 {label}
               </label>
-              <input
-                type="text"
+              <Input
+                id={key}
+                type={type}
                 value={form[key as keyof SettingsForm]}
                 onChange={(e) =>
                   update(key as keyof SettingsForm, e.target.value)
                 }
                 placeholder={placeholder}
-                className="w-full px-4 py-2.5 border
-                           border-stone-200 rounded-xl text-sm
-                           focus:outline-none focus:ring-2
-                           focus:ring-stone-300"
               />
             </div>
           ))}
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               Opening hours
               <span className="text-slate-500 font-normal ml-1">
                 (separate entries with a comma)
               </span>
             </label>
-            <input
-              type="text"
+            <Input
+              id="opening_hours"
               value={form.opening_hours}
               onChange={(e) =>
                 update('opening_hours', e.target.value)
               }
               placeholder="Mon–Fri · 9:00–19:00, Sat–Sun · 10:00–18:00"
-              className="w-full px-4 py-2.5 border
-                         border-stone-200 rounded-xl text-sm
-                         focus:outline-none focus:ring-2
-                         focus:ring-stone-300"
             />
           </div>
         </div>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold
-                       text-stone-500 uppercase
-                       tracking-wide">
+        <h2 className="text-lg font-semibold text-slate-900">
           Location
         </h2>
         <div className="space-y-4 bg-white border
-                        border-stone-100 rounded-2xl p-5">
+                        border-slate-200 rounded-2xl p-5">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium
-                                text-stone-700 mb-1.5">
+                                text-slate-700 mb-1">
                 Latitude
               </label>
-              <input
+              <Input
+                id="location_lat"
                 type="text"
                 value={form.location_lat}
                 onChange={(e) =>
                   update('location_lat', e.target.value)
                 }
                 placeholder="-1.2921"
-                className="w-full px-4 py-2.5 border
-                           border-stone-200 rounded-xl text-sm
-                           focus:outline-none focus:ring-2
-                           focus:ring-stone-300"
               />
             </div>
             <div>
               <label className="block text-sm font-medium
-                                text-stone-700 mb-1.5">
+                                text-slate-700 mb-1">
                 Longitude
               </label>
-              <input
+              <Input
+                id="location_lng"
                 type="text"
                 value={form.location_lng}
                 onChange={(e) =>
                   update('location_lng', e.target.value)
                 }
                 placeholder="36.8219"
-                className="w-full px-4 py-2.5 border
-                           border-stone-200 rounded-xl text-sm
-                           focus:outline-none focus:ring-2
-                           focus:ring-stone-300"
               />
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium
-                              text-stone-700 mb-1.5">
+                              text-slate-700 mb-1">
               Google Maps embed URL
               <span className="text-slate-500 font-normal ml-1">
                 (optional)
               </span>
             </label>
-            <input
+            <Input
+              id="location_embed_url"
               type="text"
               value={form.location_embed_url}
               onChange={(e) =>
                 update('location_embed_url', e.target.value)
               }
               placeholder="https://maps.google.com/maps?..."
-              className="w-full px-4 py-2.5 border
-                         border-stone-200 rounded-xl text-sm
-                         focus:outline-none focus:ring-2
-                         focus:ring-stone-300"
             />
           </div>
         </div>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold
-                       text-stone-500 uppercase
-                       tracking-wide">
+        <h2 className="text-lg font-semibold text-slate-900">
           Social media
         </h2>
         <div className="space-y-4 bg-white border
-                        border-stone-100 rounded-2xl p-5">
+                        border-slate-200 rounded-2xl p-5">
           {[
             { key: 'instagram_url', label: 'Instagram URL',
-              placeholder: 'https://instagram.com/yourspa' },
+              placeholder: 'https://instagram.com/yourspa', type: 'url' },
             { key: 'facebook_url', label: 'Facebook URL',
-              placeholder: 'https://facebook.com/yourspa' },
+              placeholder: 'https://facebook.com/yourspa', type: 'url' },
             { key: 'twitter_url', label: 'X (Twitter) URL',
-              placeholder: 'https://twitter.com/yourspa' },
-          ].map(({ key, label, placeholder }) => (
+              placeholder: 'https://twitter.com/yourspa', type: 'url' },
+          ].map(({ key, label, placeholder, type }) => (
             <div key={key}>
               <label className="block text-sm font-medium
-                                text-stone-700 mb-1.5">
+                                text-slate-700 mb-1">
                 {label}
               </label>
-              <input
-                type="text"
+              <Input
+                id={key}
+                type={type}
                 value={form[key as keyof SettingsForm]}
                 onChange={(e) =>
                   update(key as keyof SettingsForm, e.target.value)
                 }
                 placeholder={placeholder}
-                className="w-full px-4 py-2.5 border
-                           border-stone-200 rounded-xl text-sm
-                           focus:outline-none focus:ring-2
-                           focus:ring-stone-300"
               />
             </div>
           ))}
@@ -414,18 +374,14 @@ export default function AdminSettingsPage() {
       </section>
 
       <div className="flex justify-end pt-4
-                      border-t border-stone-100">
-        <button
-          onClick={() => handleSave()}
+                      border-t border-slate-100">
+        <Button
+          onClick={handleSave}
           disabled={saving}
-          className="px-6 py-2.5 bg-stone-800
-                     text-white text-sm font-medium
-                     rounded-xl hover:bg-stone-700
-                     disabled:opacity-50
-                     transition-colors"
+          variant="primary"
         >
           {saving ? 'Saving...' : saved ? '✓ Saved' : 'Save all'}
-        </button>
+        </Button>
       </div>
     </div>
   )

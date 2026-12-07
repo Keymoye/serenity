@@ -11,6 +11,7 @@ import {
 } from "../lib/utils/emailTemplates";
 
 const sampleBooking = {
+  to: "jane@example.com",
   customerName: "Jane Smith",
   referenceCode: "BOOK-20260310-001",
   serviceName: "Full Body Massage",
@@ -19,6 +20,10 @@ const sampleBooking = {
   appointmentTime: "2:30 PM",
   notes: "Prefer light pressure, sensitive to lavender",
   cancellationUrl: "https://yourspa.com/booking/BOOK-20260310-001/cancel",
+  spaName: "Serenity Spa",
+  spaAddress: "123 Wellness Way",
+  spaPhone: "+1-555-0100",
+  spaWebsite: "https://serenity.spa",
 };
 
 const sampleAdmin = {
@@ -43,12 +48,17 @@ const sampleLateCancellation = {
 };
 
 const sampleCancellation = {
+  to: "jane@example.com",
   customerName: "Jane Smith",
   referenceCode: "BOOK-20260310-001",
   serviceName: "Full Body Massage",
   therapistName: "Maria Santos",
   appointmentDate: "Monday, March 10, 2026",
   appointmentTime: "2:30 PM",
+  spaName: "Serenity Spa",
+  spaAddress: "123 Wellness Way",
+  spaPhone: "+1-555-0100",
+  spaWebsite: "https://serenity.spa",
 };
 
 console.log("🧪 Smoke Testing Email Templates\n");

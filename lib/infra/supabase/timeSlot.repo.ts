@@ -1,11 +1,12 @@
 import type { TimeSlot } from "../../domain/timeSlot.types";
 import type { TimeSlotId, TherapistId } from "../../domain/brand";
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 
 export interface TimeSlotRepository {
   findById(id: TimeSlotId): Promise<TimeSlot | null>;
   findForTherapistOnDate(therapistId: TherapistId, startOfDayIso: string, endOfDayIso: string): Promise<TimeSlot[]>;
+  findForServiceOnDate(serviceId: string, startOfDayIso: string, endOfDayIso: string): Promise<TimeSlot[]>;
   listTimeSlots(): Promise<TimeSlot[]>;
   createTimeSlot(payload: { therapist_id: TherapistId; start_time: string; end_time: string }): Promise<void>;
   updateTimeSlot(id: TimeSlotId, payload: { therapist_id?: TherapistId; start_time?: string; end_time?: string }): Promise<void>;
@@ -35,6 +36,31 @@ export function createTimeSlotRepository(): TimeSlotRepository {
         .from("time_slots")
         .select("id, therapist_id, start_time, end_time, is_available, locked_until, locked_by")
         .eq("therapist_id", therapistId)
+        .gte("start_time", startOfDayIso)
+        .lte("start_time", endOfDayIso)
+        .order("start_time", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as TimeSlot[];
+    },
+
+    async findForServiceOnDate(serviceId, startOfDayIso, endOfDayIso) {
+      const supabase = await getSupabaseUserClient();
+      // Get therapist IDs assigned to this service
+      const { data: therapistRows, error: therapistError } = await supabase
+        .from("therapist_service")
+        .select("therapist_id")
+        .eq("service_id", serviceId);
+      if (therapistError) throw therapistError;
+
+      const therapistIds = (therapistRows ?? []).map((r) => r.therapist_id);
+      if (therapistIds.length === 0) {
+        return [];
+      }
+
+      const { data, error } = await supabase
+        .from("time_slots")
+        .select("id, therapist_id, start_time, end_time, is_available, locked_until, locked_by")
+        .in("therapist_id", therapistIds)
         .gte("start_time", startOfDayIso)
         .lte("start_time", endOfDayIso)
         .order("start_time", { ascending: true });
@@ -110,9 +136,13 @@ export function createTimeSlotRepository(): TimeSlotRepository {
 
     async reopenTimeSlot(timeSlotId) {
       const supabase = await getSupabaseAdminClient();
+      // Clear ownership along with the lock: a reopened slot must not stay
+      // attributed to the user who cancelled, otherwise a stale `locked_by`
+      // would make the slot look held (and let that user re-confirm without
+      // acquiring a fresh lock).
       const { data, error } = await supabase
         .from("time_slots")
-        .update({ is_available: true, locked_until: null })
+        .update({ is_available: true, locked_until: null, locked_by: null })
         .eq("id", timeSlotId)
         .eq("is_available", false)
         .select("id")
@@ -122,4 +152,3 @@ export function createTimeSlotRepository(): TimeSlotRepository {
     },
   };
 }
-

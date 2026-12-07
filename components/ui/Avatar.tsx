@@ -16,7 +16,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(({ name, src
   const initials = name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
   const imageSize = typeof size === 'number' ? size * 4 : 56;
   return (
-    <div ref={ref} aria-label={alt ?? name} className={`inline-flex items-center justify-center overflow-hidden rounded-full bg-stone-100 text-xs font-semibold text-stone-700 ${sizeClasses} ${className}`}>
+    <div ref={ref} aria-hidden={!alt} className={`inline-flex items-center justify-center overflow-hidden rounded-full bg-stone-100 text-xs font-semibold text-stone-700 ${sizeClasses} ${className}`}>
       {src ? <Image src={src} alt={alt ?? name} width={imageSize} height={imageSize} className="object-cover" /> : <span aria-hidden>{initials}</span>}
     </div>
   );

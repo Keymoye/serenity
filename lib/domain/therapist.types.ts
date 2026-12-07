@@ -1,5 +1,7 @@
+import type { TherapistId, ServiceId } from "./brand";
+
 export interface Therapist {
-  id: string;
+  id: TherapistId;
   name: string;
   title: string | null;
   photo_url: string | null;
@@ -10,7 +12,7 @@ export interface Therapist {
 
 export interface TherapistWithServices extends Therapist {
   services: Array<{
-    id: string
+    id: ServiceId
     name: string
     category: string | null
     duration_minutes: number | null
@@ -18,4 +20,3 @@ export interface TherapistWithServices extends Therapist {
     thumbnail_url: string | null
   }>
 }
-

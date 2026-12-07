@@ -1,5 +1,5 @@
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 
 export interface MessageRepository {
   countMessagesFromIpSince(ip: string, sinceIso: string): Promise<number>;

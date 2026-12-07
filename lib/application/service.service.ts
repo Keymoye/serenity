@@ -1,5 +1,6 @@
 import { InternalError } from "../domain/errors";
 import type { Service, ServiceImage, TherapistSummary } from "../domain/service.types";
+import { toServiceId, toTherapistId } from "../domain/brand";
 import { createServiceRepository, type ServiceRepository } from "../infra/supabase/service.repo";
 import { createTherapistRepository } from "../infra/supabase/therapist.repo";
 
@@ -39,7 +40,7 @@ export async function getPublicServiceDetail(
   therapists: TherapistSummary[];
 }> {
   try {
-    return await deps.serviceRepo.getPublicServiceDetail(input.id);
+    return await deps.serviceRepo.getPublicServiceDetail(toServiceId(input.id));
   } catch (error) {
     throw new InternalError("SERVICE_DETAIL_FAILED", "Failed to load service detail", { error });
   }
@@ -67,7 +68,7 @@ export async function listTherapistsForService(
   is_active?: boolean | null;
 }>> {
   try {
-    const therapists = await deps.serviceRepo.listTherapistsForService(input.serviceId);
+    const therapists = await deps.serviceRepo.listTherapistsForService(toServiceId(input.serviceId));
     return therapists.filter((t) => t.is_active !== false);
   } catch (error) {
     throw new InternalError("THERAPISTS_FAILED", "Unable to load therapists.", { error });
@@ -98,10 +99,9 @@ export async function getTherapistDetail(
     const therapists = await createTherapistRepository().listActiveTherapists();
     const therapist = therapists.find((t) => t.id === input.therapistId);
     if (!therapist) return null;
-    const services = await deps.serviceRepo.listServicesForTherapist(input.therapistId);
+    const services = await deps.serviceRepo.listServicesForTherapist(toTherapistId(input.therapistId));
     return { therapist, services };
   } catch (error) {
     throw new InternalError("THERAPIST_DETAIL_FAILED", "Unable to load therapist.", { error });
   }
 }
-

@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
 import {
   UploadBucket,
   UPLOAD_BUCKETS,
@@ -6,14 +6,14 @@ import {
 } from "@/lib/domain/upload.types";
 
 export interface StorageRepository {
-  uploadFile(
+  upload(
     bucket: UploadBucket,
     filename: string,
     buffer: ArrayBuffer,
     contentType: string,
   ): Promise<string>;
 
-  deleteFile(
+  delete(
     bucket: UploadBucket,
     filename: string,
   ): Promise<void>;
@@ -90,5 +90,5 @@ export function getPublicUrl(
 }
 
 export function createStorageRepository(): StorageRepository {
-  return { uploadFile, deleteFile, getPublicUrl };
+  return { upload: uploadFile, delete: deleteFile, getPublicUrl };
 }

@@ -15,36 +15,16 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body>
-        <div style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          minHeight: "100vh",
-          gap: "16px",
-          fontFamily: "sans-serif",
-          textAlign: "center",
-          padding: "24px"
-        }}>
-          <h1 style={{ fontSize: "24px",
-                       fontWeight: 600 }}>
+        <div className="flex flex-col items-center justify-center min-h-screen gap-4 font-sans text-center p-6">
+          <h1 className="text-2xl font-semibold">
             Something went wrong
           </h1>
-          <p style={{ color: "#64748b",
-                      fontSize: "14px" }}>
+          <p className="text-sm text-slate-500">
             A critical error occurred.
           </p>
           <button
             onClick={reset}
-            style={{
-              background: "#0f172a",
-              color: "white",
-              border: "none",
-              borderRadius: "999px",
-              padding: "8px 20px",
-              fontSize: "14px",
-              cursor: "pointer"
-            }}
+            className="bg-slate-900 text-white rounded-full px-5 py-2 text-sm cursor-pointer hover:bg-slate-800 transition-colors"
           >
             Try again
           </button>

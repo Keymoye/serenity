@@ -1,5 +1,17 @@
 import type { Booking, BookingConfirmInput } from "../domain/booking.types";
 import type { TimeSlot } from "../domain/timeSlot.types";
+import type {
+  ServiceId,
+  TherapistId,
+  TimeSlotId,
+  BookingId,
+  ProfileId,
+} from "../domain/brand";
+import {
+  toServiceId,
+  toTherapistId,
+  toTimeSlotId,
+} from "../domain/brand";
 import {
   ConflictError,
   InternalError,
@@ -28,7 +40,7 @@ import { createTherapistRepository } from "../infra/supabase/therapist.repo";
 
 export interface BookingContext {
   userId: string;
-  customerProfileId: string;
+  customerProfileId: ProfileId;
   // optional correlation ID for logging/debugging
   correlationId?: string;
 }
@@ -68,59 +80,77 @@ export async function getAvailability(
     serviceId,
     therapistId,
     date,
-  }: { serviceId: string; therapistId?: string; date: string },
+  }: { serviceId: ServiceId; therapistId?: TherapistId; date: string },
+  context: Pick<BookingContext, "userId">,
   deps: BookingDependencies = createDefaultDeps(),
 ): Promise<Pick<TimeSlot, "id" | "start_time" | "end_time">[]> {
   if (!serviceId || !date) {
     throw new ValidationError("Missing parameters.", { serviceId, therapistId, date });
   }
-  
-  if (!therapistId) {
-    throw new ValidationError("Therapist is required.", { therapistId }, "THERAPIST_REQUIRED");
-  }
-  let assigned: boolean;
-  try {
-    assigned = await deps.serviceRepo.isTherapistAssignedToService(
-      serviceId,
+
+  // `date` is already a validated `YYYY-MM-DD` calendar key. Do NOT round-trip
+  // it through `new Date(...)`: that parses as UTC midnight, and re-formatting
+  // in a negative-offset timezone (e.g. America/New_York) yields the *previous*
+  // day, so the query window covered the wrong calendar day entirely and no
+  // slots were returned.
+  const startOfDay = `${date}T00:00:00.000Z`;
+  const endOfDay = `${date}T23:59:59.999Z`;
+
+  let slots: TimeSlot[];
+
+  if (therapistId) {
+    // Specific therapist requested - verify assignment and fetch their slots
+    let assigned: boolean;
+    try {
+      assigned = await deps.serviceRepo.isTherapistAssignedToService(
+        serviceId,
+        therapistId,
+      );
+    } catch (error) {
+      throw new InternalError("LINK_CHECK_FAILED", "Unable to verify therapist.", {
+        serviceId,
+        therapistId,
+        error,
+      });
+    }
+
+    if (!assigned) {
+      throw new ValidationError(
+        "Therapist is not assigned to this service.",
+        { serviceId, therapistId },
+        "THERAPIST_NOT_ASSIGNED",
+      );
+    }
+
+    slots = await deps.timeSlotRepo.findForTherapistOnDate(
       therapistId,
+      startOfDay,
+      endOfDay,
     );
-  } catch (error) {
-    throw new InternalError("LINK_CHECK_FAILED", "Unable to verify therapist.", {
+  } else {
+    // No therapist specified - fetch slots for all therapists assigned to this service
+    slots = await deps.timeSlotRepo.findForServiceOnDate(
       serviceId,
-      therapistId,
-      error,
-    });
-  }
-
-  if (!assigned) {
-    throw new ValidationError(
-      "Therapist is not assigned to this service.",
-      { serviceId, therapistId },
-      "THERAPIST_NOT_ASSIGNED",
+      startOfDay,
+      endOfDay,
     );
   }
-
-  const startOfDay = new Date(date + "T00:00:00.000Z").toISOString();
-  const endOfDay = new Date(date + "T23:59:59.999Z").toISOString();
-
-  const slots = await deps.timeSlotRepo.findForTherapistOnDate(
-    therapistId,
-    startOfDay,
-    endOfDay,
-  );
 
   const now = new Date();
 
-  const bookableSlots =
-    slots.filter((slot) => {
-      const isAvailable = slot.is_available;
-      const lockedUntil = slot.locked_until
-        ? new Date(slot.locked_until)
-        : null;
-      const lockExpired =
-        !lockedUntil || (lockedUntil && lockedUntil <= now);
-      return isAvailable && lockExpired;
-    }) ?? [];
+  const bookableSlots = slots.filter((slot) => {
+    const isAvailable = slot.is_available;
+    const lockedUntil = slot.locked_until
+      ? new Date(slot.locked_until)
+      : null;
+    const lockExpired = !lockedUntil || lockedUntil <= now;
+    // A slot is bookable if it's available AND (the lock has expired OR
+    // the lock belongs to the current user). A slot with a future
+    // locked_until but no locked_by (legacy) is treated as locked by
+    // someone else and therefore not bookable (S2).
+    const ownedByMe = slot.locked_by === context.userId;
+    return isAvailable && (lockExpired || ownedByMe);
+  });
 
   return bookableSlots.map((s) => ({
     id: s.id,
@@ -130,7 +160,7 @@ export async function getAvailability(
 }
 
 export async function lockSlot(
-  { timeSlotId }: { timeSlotId: string },
+  { timeSlotId }: { timeSlotId: TimeSlotId },
   _context: BookingContext,
   deps: BookingDependencies = createDefaultDeps(),
 ): Promise<void> {
@@ -141,7 +171,12 @@ export async function lockSlot(
   const lockUntil = new Date(Date.now() + LOCK_TIMEOUT_MS).toISOString();
   const nowIso = new Date().toISOString();
 
-  const locked = await deps.timeSlotRepo.lockSlot(timeSlotId, lockUntil, nowIso);
+  const locked = await deps.timeSlotRepo.lockSlot(
+    timeSlotId,
+    lockUntil,
+    nowIso,
+    _context.userId,
+  );
 
   if (!locked) {
     throw new ConflictError("SLOT_TAKEN", "This time slot is no longer available.", {
@@ -184,28 +219,40 @@ export async function confirmBooking(
     throw new ValidationError("Time slot is required", payload);
   }
 
+  // Cast the validated string IDs to their branded types at the boundary.
+  // From here on, the service works with typed IDs.
+  const serviceId = toServiceId(payload.serviceId);
+  const therapistId = payload.therapistId ? toTherapistId(payload.therapistId) : null;
+  const timeSlotId = toTimeSlotId(payload.timeSlotId);
+
   const referenceCode = generateReferenceCode();
 
   // Pre-fetch display data for emails (non-fatal, provide fallbacks)
   let serviceName = "your service";
   try {
-    const svc = await deps.serviceRepo.getPublicServiceDetail(payload.serviceId);
+    const svc = await deps.serviceRepo.getPublicServiceDetail(serviceId);
     if (svc && svc.service) serviceName = svc.service.name;
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses "your service"
+  }
 
   let therapistName: string | null = null;
   try {
-    if (payload.therapistId) {
-      const th = await deps.therapistRepo.findById(payload.therapistId);
+    if (therapistId) {
+      const th = await deps.therapistRepo.findById(therapistId);
       if (th) therapistName = th.name;
     }
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses null therapist
+  }
 
   let slotStartTime = "";
   try {
-    const slot = await deps.timeSlotRepo.findById(payload.timeSlotId);
+    const slot = await deps.timeSlotRepo.findById(timeSlotId);
     if (slot) slotStartTime = slot.start_time;
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses empty time
+  }
 
   const customerEmail = "";
   let customerName = "Valued Customer";
@@ -215,15 +262,21 @@ export async function confirmBooking(
       customerName = profile.name ?? "Valued Customer";
       // email not stored on profile; leave empty string
     }
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses "Valued Customer"
+  }
 
-  // Atomic gate: only one confirmation can flip availability from true->false.
+  // Atomic gate: only the user who holds the lock can flip availability
+  // from true->false (S2). tryMarkAsBooked enforces ownership + expiry.
   let marked = false;
   try {
-    marked = await deps.timeSlotRepo.tryMarkAsBooked(payload.timeSlotId);
+    marked = await deps.timeSlotRepo.tryMarkAsBooked(
+      timeSlotId,
+      context.userId,
+    );
   } catch (error) {
     throw new InternalError("SLOT_UPDATE_FAILED", "Unable to confirm booking.", {
-      timeSlotId: payload.timeSlotId,
+      timeSlotId,
       error,
     });
   }
@@ -232,7 +285,7 @@ export async function confirmBooking(
     throw new ConflictError(
       "SLOT_ALREADY_BOOKED",
       "This time slot has already been booked.",
-      { timeSlotId: payload.timeSlotId },
+      { timeSlotId },
     );
   }
 
@@ -240,9 +293,9 @@ export async function confirmBooking(
   try {
     booking = await deps.bookingRepo.createBooking({
       customer_id: context.customerProfileId,
-      service_id: payload.serviceId,
-      therapist_id: payload.therapistId,
-      time_slot_id: payload.timeSlotId,
+      service_id: serviceId,
+      therapist_id: therapistId,
+      time_slot_id: timeSlotId,
       status: "confirmed",
       reference_code: referenceCode,
       notes: payload.notes || null,
@@ -250,13 +303,13 @@ export async function confirmBooking(
   } catch (error) {
     // Best-effort rollback: reopen the slot if booking insert fails.
     try {
-      await deps.timeSlotRepo.setAvailable(payload.timeSlotId);
+      await deps.timeSlotRepo.setAvailable(timeSlotId);
     } catch (rollbackError) {
       logger.error(
         "CRITICAL: slot rollback failed after booking insert failure. " +
         "Slot is stuck as unavailable and requires manual reconciliation.",
         rollbackError,
-        { timeSlotId: payload.timeSlotId }
+        { timeSlotId }
       )
     }
     throw new InternalError("INSERT_FAILED", "Unable to confirm booking.", {
@@ -334,7 +387,7 @@ export async function listCustomerBookings(
  *   within LATE_CANCELLATION_HOURS
  */
 export async function cancelBooking(
-  { bookingId }: { bookingId: string },
+  { bookingId }: { bookingId: BookingId },
   context: BookingContext,
   deps: BookingDependencies = createDefaultDeps(),
 ): Promise<Booking> {
@@ -382,6 +435,7 @@ export async function cancelBooking(
     try {
       await deps.timeSlotRepo.reopenTimeSlot(booking.time_slot_id);
     } catch (_error) {
+      // Non-fatal: slot reopen failure is logged elsewhere if needed
     }
   }
 
@@ -390,7 +444,9 @@ export async function cancelBooking(
   try {
     const svc = await deps.serviceRepo.getPublicServiceDetail(booking.service_id);
     if (svc && svc.service) serviceName = svc.service.name;
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses "your service"
+  }
 
   let therapistName: string | null = null;
   try {
@@ -398,13 +454,17 @@ export async function cancelBooking(
       const th = await deps.therapistRepo.findById(booking.therapist_id);
       if (th) therapistName = th.name;
     }
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses null therapist
+  }
 
   let slotStartTime = "";
   try {
     const slot = await deps.timeSlotRepo.findById(booking.time_slot_id);
     if (slot) slotStartTime = slot.start_time;
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses empty time
+  }
 
   const customerEmail = "";
   let customerName = "Valued Customer";
@@ -414,7 +474,9 @@ export async function cancelBooking(
       customerName = profile.name ?? "Valued Customer";
       // email not stored on profile; leave blank
     }
-  } catch (_err) {}
+  } catch (_err) {
+    // Non-fatal: email fallback uses "Valued Customer"
+  }
 
   // always send cancellation confirmation
   const cancelEmailResult = await sendCancellationConfirmation({
@@ -461,4 +523,3 @@ export async function cancelBooking(
 
   return cancelled;
 }
-

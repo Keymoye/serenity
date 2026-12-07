@@ -1,12 +1,25 @@
 "use client"
 
+import { useMemo } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 
+let browserClient: ReturnType<typeof createBrowserClient> | null = null
+
+/**
+ * One Supabase browser client per page load (F-022).
+ */
+export function getBrowserClient() {
+  if (!browserClient) {
+    browserClient = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    )
+  }
+  return browserClient
+}
+
 export function OAuthButtons() {
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  const supabase = getBrowserClient()
 
   const signInWithGoogle = async () => {
     await supabase.auth.signInWithOAuth({
@@ -21,11 +34,7 @@ export function OAuthButtons() {
     <div className="space-y-3">
       <button
         onClick={signInWithGoogle}
-        className="w-full flex items-center justify-center 
-                   gap-3 px-4 py-3 border border-stone-300 
-                   rounded-xl bg-white text-stone-800 
-                   text-sm font-medium hover:bg-stone-50 
-                   transition-colors"
+        className="w-full flex items-center justify-center gap-3 px-4 py-3 border border-stone-300 rounded-xl bg-white text-stone-800 text-sm font-medium hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600 transition-colors"
       >
         <svg width="18" height="18" viewBox="0 0 24 24">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>

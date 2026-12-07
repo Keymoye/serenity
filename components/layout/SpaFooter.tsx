@@ -18,14 +18,6 @@ export function SpaFooter() {
               <li><Link href="/contact" className="hover:underline">Contact</Link></li>
             </ul>
           </div>
-
-          <div>
-            <h4 className="text-xs font-semibold text-slate-900">Legal</h4>
-            <ul className="mt-2 space-y-1 text-xs text-slate-600">
-              <li><Link href="/terms" className="hover:underline">Terms</Link></li>
-              <li><Link href="/privacy" className="hover:underline">Privacy</Link></li>
-            </ul>
-          </div>
         </div>
 
             <div className="mt-6 border-t border-slate-100 pt-4 text-xs text-slate-500">

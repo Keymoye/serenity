@@ -1,8 +1,13 @@
 import { Ratelimit } from "@upstash/ratelimit"
 import { Redis } from "@upstash/redis"
-import { AUTH_RATE_LIMIT_REQUESTS, AUTH_RATE_LIMIT_WINDOW } from "../../config/constants"
+import {
+  AUTH_RATE_LIMIT_REQUESTS,
+  AUTH_RATE_LIMIT_WINDOW,
+  BOOKING_RATE_LIMIT_REQUESTS,
+  BOOKING_RATE_LIMIT_WINDOW,
+} from "../../config/constants"
+import { logger } from "../../utils/logger"
 
-// Gracefully handle missing env vars in dev
 const redis = process.env.UPSTASH_REDIS_REST_URL
   ? new Redis({
       url: process.env.UPSTASH_REDIS_REST_URL,
@@ -10,7 +15,6 @@ const redis = process.env.UPSTASH_REDIS_REST_URL
     })
   : null
 
-// Auth rate limits
 export const authRatelimit = redis
   ? new Ratelimit({
       redis,
@@ -20,34 +24,35 @@ export const authRatelimit = redis
     })
   : null
 
-// Helper — returns true if request should
-// be blocked
-/**
- * Checks if a request should be rate limited.
- * Gracefully degrades — if Redis is not
- * configured, always returns allowed.
- *
- * @param identifier - Unique key (e.g. "login:ip")
- * @param limiter - Ratelimit instance or null
- * @returns { blocked, headers } — blocked=true
- *   means request should be rejected with 429
- */
+export const bookingRatelimit = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(BOOKING_RATE_LIMIT_REQUESTS, BOOKING_RATE_LIMIT_WINDOW),
+      analytics: true,
+      prefix: "ratelimit:booking",
+    })
+  : null
+
 export async function checkRateLimit(
   identifier: string,
   limiter: Ratelimit | null,
 ): Promise<{ blocked: boolean; headers: Record<string, string> }> {
   if (!limiter) {
-    // Rate limiting disabled (dev/no redis)
     return { blocked: false, headers: {} }
   }
-  const { success, limit, remaining, reset } =
-    await limiter.limit(identifier)
-  return {
-    blocked: !success,
-    headers: {
-      "X-RateLimit-Limit": String(limit),
-      "X-RateLimit-Remaining": String(remaining),
-      "X-RateLimit-Reset": String(reset),
-    },
+  try {
+    const { success, limit, remaining, reset } =
+      await limiter.limit(identifier)
+    return {
+      blocked: !success,
+      headers: {
+        "X-RateLimit-Limit": String(limit),
+        "X-RateLimit-Remaining": String(remaining),
+        "X-RateLimit-Reset": String(reset),
+      },
+    }
+  } catch (error) {
+    logger.warn("Rate limiter unavailable — allowing request", { identifier, error })
+    return { blocked: false, headers: {} }
   }
 }

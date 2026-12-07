@@ -2,6 +2,9 @@ import type { Service, ServiceImage, ServiceImageAddInput } from "../domain/serv
 import type { Therapist } from "../domain/therapist.types";
 import type { TimeSlot } from "../domain/timeSlot.types";
 import type { AdminServiceInput, AdminTherapistInput, AdminBookingStatusInput } from "../domain/admin.types";
+import { formatLocalDateKey } from "@/lib/utils/date";
+import { toServiceId, toTherapistId, toBookingId, toTimeSlotId } from "../domain/brand";
+import type { TherapistId } from "../domain/brand";
 import { ValidationError, UnauthorizedError } from "../domain/errors";
 import { createServiceRepository } from "../infra/supabase/service.repo";
 import { createTherapistRepository } from "../infra/supabase/therapist.repo";
@@ -80,7 +83,7 @@ export async function updateServiceAdmin(
   if (!id) {
     throw new ValidationError("Service id is required.");
   }
-  return deps.serviceRepo.updateService(id, {
+  return deps.serviceRepo.updateService(toServiceId(id), {
     name: input.name,
     category: input.category || null,
     duration_minutes: input.duration_minutes ?? null,
@@ -99,7 +102,7 @@ export async function deleteServiceAdmin(
   if (!id) {
     throw new ValidationError("Service id is required.");
   }
-  await deps.serviceRepo.deleteService(id);
+  await deps.serviceRepo.deleteService(toServiceId(id));
 }
 
 // Therapists
@@ -140,7 +143,7 @@ export async function updateTherapistAdmin(
   if (!id) {
     throw new ValidationError("Therapist id is required.");
   }
-  return deps.therapistRepo.updateTherapist(id, {
+  return deps.therapistRepo.updateTherapist(toTherapistId(id), {
     name: input.name,
     title: input.title || null,
     photo_url: input.photo_url || null,
@@ -158,7 +161,7 @@ export async function deleteTherapistAdmin(
   if (!id) {
     throw new ValidationError("Therapist id is required.");
   }
-  await deps.therapistRepo.deleteTherapist(id);
+  await deps.therapistRepo.deleteTherapist(toTherapistId(id));
 }
 
 // Bookings
@@ -188,7 +191,7 @@ export async function updateBookingStatusAdmin(
   if (!input.bookingId) {
     throw new ValidationError("Booking id is required.");
   }
-  return deps.bookingRepo.updateBooking(input.bookingId, {
+  return deps.bookingRepo.updateBooking(toBookingId(input.bookingId), {
     status: input.status,
   });
 }
@@ -202,7 +205,7 @@ export async function deleteBookingAdmin(
   if (!bookingId) {
     throw new ValidationError("Booking id is required.");
   }
-  await deps.bookingRepo.deleteBooking(bookingId);
+  await deps.bookingRepo.deleteBooking(toBookingId(bookingId));
 }
 
 // Time slots
@@ -225,7 +228,7 @@ export async function createTimeSlotAdmin(
     throw new ValidationError("Invalid input.");
   }
   await deps.timeSlotRepo.createTimeSlot({
-    therapist_id: input.therapistId,
+    therapist_id: toTherapistId(input.therapistId),
     start_time: input.start_time,
     end_time: input.end_time,
   });
@@ -240,7 +243,26 @@ export async function deleteTimeSlotAdmin(
   if (!id) {
     throw new ValidationError("Time slot id is required.");
   }
-  await deps.timeSlotRepo.deleteTimeSlot(id);
+  await deps.timeSlotRepo.deleteTimeSlot(toTimeSlotId(id));
+}
+
+export async function updateTimeSlotAdmin(
+  input: { id: string; therapistId?: string; start_time?: string; end_time?: string },
+  context: AdminContext,
+  deps: AdminDependencies = createDefaultDeps(),
+) {
+  assertAdmin(context);
+  if (!input.id) {
+    throw new ValidationError("Time slot id is required.");
+  }
+  const payload: { therapist_id?: TherapistId; start_time?: string; end_time?: string } = {};
+  if (input.therapistId !== undefined) payload.therapist_id = toTherapistId(input.therapistId);
+  if (input.start_time !== undefined) payload.start_time = input.start_time;
+  if (input.end_time !== undefined) payload.end_time = input.end_time;
+  if (Object.keys(payload).length === 0) {
+    throw new ValidationError("No fields to update.");
+  }
+  await deps.timeSlotRepo.updateTimeSlot(toTimeSlotId(input.id), payload);
 }
 
 // Messages
@@ -286,30 +308,11 @@ export async function getAdminMetrics(
 ): Promise<AdminMetrics> {
   assertAdmin(context);
   const now = new Date();
-  const startOfMonth = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    1,
-  ).toISOString();
+  const startOfMonth = formatLocalDateKey(new Date(now.getFullYear(), now.getMonth(), 1)).concat("T00:00:00.000Z");
 
-  const startOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-    0,
-    0,
-    0,
-    0,
-  ).toISOString();
-  const endOfToday = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-    23,
-    59,
-    59,
-    999,
-  ).toISOString();
+  const todayKey = formatLocalDateKey(now);
+  const startOfToday = todayKey.concat("T00:00:00.000Z");
+  const endOfToday = todayKey.concat("T23:59:59.999Z");
 
   // Run first 3 metrics in parallel
   const [
@@ -331,16 +334,15 @@ export async function getAdminMetrics(
     (_, i) => {
       const d = new Date(now);
       d.setDate(now.getDate() - (6 - i));
-      const start = new Date(d);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(d);
-      end.setHours(23, 59, 59, 999);
+      const dayKey = formatLocalDateKey(d);
+      const start = dayKey.concat("T00:00:00.000Z");
+      const end = dayKey.concat("T23:59:59.999Z");
       return deps.bookingRepo
         .countConfirmedBookingsWithSlotBetween(
-          start.toISOString(),
-          end.toISOString()
+          start,
+          end
         ).then((count) => ({
-          date: start.toISOString().slice(0, 10),
+          date: dayKey,
           count,
         }));
     }
@@ -358,8 +360,8 @@ export async function assignServicesToTherapistAdmin(
 ): Promise<void> {
   assertAdmin(context);
   await deps.serviceRepo.assignServicesToTherapist(
-    therapistId,
-    serviceIds
+    toTherapistId(therapistId),
+    serviceIds.map(toServiceId)
   );
 }
 
@@ -371,8 +373,8 @@ export async function assignTherapistsToServiceAdmin(
 ): Promise<void> {
   assertAdmin(context);
   await deps.serviceRepo.assignTherapistsToService(
-    serviceId,
-    therapistIds
+    toServiceId(serviceId),
+    therapistIds.map(toTherapistId)
   );
 }
 
@@ -417,5 +419,5 @@ export async function listServiceImagesAdmin(
   deps: AdminDependencies = createDefaultDeps()
 ): Promise<ServiceImage[]> {
   assertAdmin(context);
-  return deps.serviceRepo.listServiceImages(serviceId)
+  return deps.serviceRepo.listServiceImages(toServiceId(serviceId))
 }

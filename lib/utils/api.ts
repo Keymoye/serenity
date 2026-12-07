@@ -2,10 +2,20 @@
 
 import { logger } from "./logger";
 
+/**
+ * Canonical error body returned by every API route (see mapErrorToResponse).
+ * The legacy flat shape ({ error, code }) is still tolerated for safety.
+ */
+export interface ApiErrorDetail {
+  code: string;
+  message: string;
+}
+
 export interface ApiErrorResponse {
-  error?: string;
-  message?: string;
+  success?: boolean;
+  error?: ApiErrorDetail | string;
   code?: string;
+  message?: string;
   [key: string]: unknown;
 }
 
@@ -13,6 +23,45 @@ export interface ApiError extends Error {
   status?: number;
   code?: string;
   body?: ApiErrorResponse;
+}
+
+/**
+ * Thrown by {@link apiFetch} when a request fails with HTTP 401 — i.e. the
+ * caller is not authenticated (no session, or the session expired).
+ *
+ * UI code can branch on `err instanceof AuthError` to offer a "sign in again"
+ * recovery path instead of showing a generic error.
+ */
+export class AuthError extends Error {
+  readonly status = 401;
+  code?: string;
+  body?: ApiErrorResponse;
+
+  constructor(
+    message = "Your session has expired. Please sign in again.",
+    opts?: { code?: string; body?: ApiErrorResponse }
+  ) {
+    super(message);
+    this.name = "AuthError";
+    this.code = opts?.code;
+    this.body = opts?.body;
+  }
+}
+
+/**
+ * Extracts { code, message } from either the standard nested shape
+ * ({ error: { code, message } }) or the legacy flat shape ({ error, code }).
+ */
+function extractErrorDetail(body: ApiErrorResponse | null): { code?: string; message?: string } {
+  if (!body) return {};
+  if (typeof body.error === "object" && body.error !== null) {
+    return { code: body.error.code, message: body.error.message };
+  }
+  // Legacy flat shape.
+  return {
+    code: body.code,
+    message: typeof body.error === "string" ? body.error : body.message,
+  };
 }
 
 /**
@@ -43,13 +92,27 @@ export async function apiFetch<T = unknown>(
   }
 
   if (!res.ok) {
+    const detail = extractErrorDetail(body as ApiErrorResponse | null);
+    logger.warn("apiFetch error", {
+      status: res.status,
+      code: detail.code,
+      body,
+    });
+
+    // 401 → typed AuthError so the UI can offer a "sign in again" recovery.
+    if (res.status === 401) {
+      throw new AuthError(detail.message || "Your session has expired. Please sign in again.", {
+        code: detail.code,
+        body: body as ApiErrorResponse,
+      });
+    }
+
     const error = new Error(
-      (body as ApiErrorResponse)?.message || (body as ApiErrorResponse)?.error || `Request failed with status ${res.status}`
+      detail.message || `Request failed with status ${res.status}`
     ) as ApiError;
     error.status = res.status;
-    error.code = (body as ApiErrorResponse)?.code;
+    error.code = detail.code;
     error.body = body as ApiErrorResponse;
-    logger.warn("apiFetch error", { status: res.status, code: (body as ApiErrorResponse)?.code, body });
     throw error;
   }
 

@@ -1,5 +1,7 @@
+import type { ServiceId, TherapistId } from "./brand";
+
 export interface Service {
-  id: string;
+  id: ServiceId;
   name: string;
   category: string | null;
   duration_minutes: number | null;
@@ -12,14 +14,14 @@ export interface Service {
 
 export interface ServiceImage {
   id: string;
-  service_id: string;
+  service_id: ServiceId;
   image_url: string;
   sort_order: number | null;
 }
 
 export interface ServiceWithTherapists extends Service {
   therapists: Array<{
-    id: string
+    id: TherapistId
     name: string
     title: string | null
     photo_url: string | null
@@ -28,21 +30,20 @@ export interface ServiceWithTherapists extends Service {
 }
 
 export interface ServiceImageAddInput {
-  service_id: string
+  service_id: ServiceId
   image_url: string
   sort_order?: number
 }
 
 export interface ServiceImageDeleteInput {
   id: string
-  service_id: string
+  service_id: ServiceId
 }
 
 export type TherapistSummary = {
-  id: string
+  id: TherapistId
   name: string
   title: string | null
   photo_url: string | null
   bio_short: string | null
 }
-

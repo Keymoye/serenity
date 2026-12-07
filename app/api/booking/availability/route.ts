@@ -1,55 +1,36 @@
 import { randomUUID } from "crypto";
-import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/services/authService";
+import { NextResponse, NextRequest } from "next/server";
+import { requireCustomer } from "@/lib/services/authService";
 import { logger } from "@/lib/utils/logger";
 import { getAvailability } from "@/lib/application/booking.service";
-import { mapErrorToLegacyHttp } from "@/lib/utils/errorMapper";
+import { mapErrorToResponse } from "@/lib/utils/errorMapper";
+import { ValidationError } from "@/lib/domain/errors";
+import { toServiceId, toTherapistId } from "@/lib/domain/brand";
+import { availabilitySchema } from "@/lib/utils/validation";
 
-type AvailabilityRequestBody = {
-  serviceId?: string;
-  therapistId?: string;
-  date?: string; // YYYY-MM-DD
-};
-
-export async function POST(request: Request) {
+export async function GET(req: NextRequest) {
   const correlationId = randomUUID();
-  const log = logger.withContext({ correlationId, route: "booking.availability" });
+  const log = logger.withContext({ correlationId, route: "availability.GET" });
 
   try {
-    const current = await getCurrentUser();
-    if (!current) {
-      return NextResponse.json(
-        { error: "Unauthorized.", code: "UNAUTHENTICATED" },
-        { status: 401 },
-      );
-    }
-
-    const json = (await request.json()) as AvailabilityRequestBody;
-    const { serviceId, therapistId, date } = json;
+    const current = await requireCustomer();
+    const { searchParams } = new URL(req.url);
+    const serviceId = searchParams.get("serviceId");
+    const therapistId = searchParams.get("therapistId");
+    const date = searchParams.get("date");
 
     if (!serviceId || !date) {
-      return NextResponse.json(
-        { error: "Missing required parameters", code: "VALIDATION_ERROR" },
-        { status: 400 },
-      );
+      throw new ValidationError("Missing parameters.", { serviceId, therapistId, date });
     }
 
     const slots = await getAvailability(
-      {
-        serviceId: serviceId,
-        therapistId: therapistId,
-        date: date,
-      },
+      { serviceId: toServiceId(serviceId), therapistId: therapistId ? toTherapistId(therapistId) : undefined, date },
+      { userId: current.user.id },
     );
-
-    return NextResponse.json({
-      slots,
-    });
+    return NextResponse.json({ slots });
   } catch (error) {
-    log.error("Error in availability route", error);
-    const { status, body } = mapErrorToLegacyHttp(error);
+    log.error("GET /api/booking/availability failed", error);
+    const { status, body } = mapErrorToResponse(error);
     return NextResponse.json(body, { status });
   }
 }
-
-

@@ -1,10 +1,11 @@
 import { getSupabaseUserClient } from "./userClient";
-import { getSupabaseAdminClient } from "./adminClient";
+import { getSupabaseAdminClient } from "@/lib/infra/supabase/adminClient";
+import type { ProfileId } from "../../domain/brand";
 
 export interface ProfileRepository {
-  updateProfile(profileId: string, payload: { name: string; phone: string | null; avatar_url?: string | null }): Promise<void>;
+  updateProfile(profileId: ProfileId, payload: { name: string; phone: string | null; avatar_url?: string | null }): Promise<void>;
   findById(userId: string): Promise<import("./currentUser").AppProfile | null>;
-  ensureProfile(payload: { id: string; name: string; role: "customer" | "admin" }): Promise<void>;
+  ensureProfile(payload: { id: ProfileId; name: string; role: "customer" | "admin" }): Promise<void>;
 }
 
 export function createProfileRepository(): ProfileRepository {
@@ -54,4 +55,3 @@ export function createProfileRepository(): ProfileRepository {
     },
   };
 }
-

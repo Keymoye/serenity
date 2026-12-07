@@ -7,56 +7,37 @@ import { getPublicSiteSettings, updateSiteSettingsAdmin } from '@/lib/applicatio
 
 export async function GET() {
   const correlationId = randomUUID()
-  const log = logger.withContext({ correlationId, route: 'admin.settings.GET' })
+  const log = logger.withContext({ correlationId, route: "settings.get" })
 
   try {
-    const response = NextResponse.next();
-    await requireAdmin(undefined, response)
-
+    await requireAdmin()
     const settings = await getPublicSiteSettings()
-    return NextResponse.json({ settings }, { headers: response.headers })
+    return NextResponse.json({ settings })
   } catch (error) {
-    log.error('GET /api/admin/settings failed', error)
+    log.error("GET /api/settings failed", error)
     const { status, body } = mapErrorToResponse(error)
     return NextResponse.json(body, { status })
   }
 }
 
-export async function PUT(request: NextRequest) {
+export async function PUT(req: NextRequest) {
   const correlationId = randomUUID()
-  const log = logger.withContext({ correlationId, route: 'admin.settings.PUT' })
+  const log = logger.withContext({ correlationId, route: "settings.put" })
 
   try {
-    const response = NextResponse.next();
-    await requireAdmin(undefined, response)
-
-    const body = await request.json()
-
-    const ALLOWED_KEYS = [
-      'spa_name', 'tagline', 'hero_image_url',
-      'about_image_url', 'about_story', 'phone',
-      'email', 'address', 'opening_hours',
-      'instagram_url', 'facebook_url', 'twitter_url',
-      'location_lat', 'location_lng',
-      'location_embed_url',
-    ]
-
-    const filtered: Record<string, unknown> = {}
-    for (const key of ALLOWED_KEYS) {
-      if (key in body) filtered[key] = body[key]
+    const current = await requireAdmin()
+    const body = await req.json()
+    const allowed: Record<string, unknown> = {};
+    for (const key of ["spa_name", "contact_email", "opening_hours"]) {
+      if (key in body) allowed[key] = body[key];
     }
-
-    if (Object.keys(filtered).length === 0) {
-      return NextResponse.json(
-        { success: false, error: { code: "VALIDATION_ERROR", message: "No valid fields provided" } },
-        { status: 400 }
-      )
+    if (Object.keys(allowed).length === 0) {
+      return NextResponse.json({ error: "No valid fields provided" }, { status: 400 });
     }
-
-    await updateSiteSettingsAdmin(filtered)
-    return NextResponse.json({ success: true }, { headers: response.headers })
+    const updated = await updateSiteSettingsAdmin(allowed);
+    return NextResponse.json({ settings: updated })
   } catch (error) {
-    log.error('PUT /api/admin/settings failed', error)
+    log.error("PUT /api/settings failed", error)
     const { status, body } = mapErrorToResponse(error)
     return NextResponse.json(body, { status })
   }

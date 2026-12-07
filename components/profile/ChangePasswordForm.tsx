@@ -4,9 +4,10 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Spinner } from "@/components/ui/Spinner";
-import { pushToast } from "@/components/ui/Toast";
+import { useToast } from "@/components/ui/Toast";
 
 export default function ChangePasswordForm() {
+  const pushToast = useToast();
   const [current, setCurrent] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -22,7 +23,11 @@ export default function ChangePasswordForm() {
       const res = await fetch("/api/profile/password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword: current, newPassword: password }),
+        body: JSON.stringify({
+          currentPassword: current,
+          newPassword: password,
+          confirmPassword: confirm,
+        }),
       });
       if (!res.ok) {
         const j = await res.json().catch(() => null);

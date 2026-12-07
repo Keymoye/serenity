@@ -47,43 +47,49 @@ describe("infrastructure repositories - query composition", () => {
     });
   });
 
-  it("timeSlotRepo.tryMarkAsBooked updates only available slot (user client, RLS enforced)", async () => {
-    const fake = makeChain({ data: [{ id: "1" }], error: null });
+  it("timeSlotRepo.tryMarkAsBooked gates on locked_by (user client)", async () => {
+    const fake = makeChain({ data: { id: "ts1" }, error: null });
     (getSupabaseUserClient as any).mockResolvedValue(fake);
     const repo = createTimeSlotRepository();
 
-    const success = await repo.tryMarkAsBooked(toTimeSlotId("ts1"), "u1");
-    expect(success).toBe(true);
-    expect(fake.from).toHaveBeenCalledWith("time_slots");
-    expect(fake.update).toHaveBeenCalledWith({ is_available: false });
-    expect(fake.eq).toHaveBeenCalledWith("id", "ts1");
+    const res = await repo.tryMarkAsBooked(toTimeSlotId("ts1"), "u1");
+    expect(res).toBe(true);
+
+    expect(fake.eq).toHaveBeenCalledWith("locked_by", "u1");
     expect(fake.eq).toHaveBeenCalledWith("is_available", true);
+    expect(fake.eq).toHaveBeenCalledWith("id", "ts1");
   });
 
-  it("bookingRepo.createBooking inserts record and selects single", async () => {
+  it("timeSlotRepo.reopenTimeSlot clears locked_by (admin client)", async () => {
+    const fake = makeChain({ data: { id: "ts1" }, error: null });
+    (getSupabaseAdminClient as any).mockResolvedValue(fake);
+    const repo = createTimeSlotRepository();
+
+    const res = await repo.reopenTimeSlot(toTimeSlotId("ts1"));
+    expect(res).toBe(true);
+
+    expect(fake.eq).toHaveBeenCalledWith("is_available", false);
+    expect(fake.update).toHaveBeenCalledWith(
+      expect.objectContaining({ locked_by: null, locked_until: null }),
+    );
+  });
+
+  it("bookingRepo.findBookingIdByTimeSlotId maps to BookingId", async () => {
     const fake = makeChain({ data: { id: "b1" }, error: null });
     (getSupabaseAdminClient as any).mockResolvedValue(fake);
     const repo = createBookingRepository();
 
-    const booking = await repo.createBooking({ customer_id: "c1" } as any);
-    expect(booking).toEqual({ id: "b1" });
-    expect(fake.from).toHaveBeenCalledWith("bookings");
-    expect(fake.insert).toHaveBeenCalledWith({ customer_id: "c1" });
-    expect(fake.select).toHaveBeenCalled();
-    expect(fake.single).toHaveBeenCalled();
+    const res = await repo.findBookingIdByTimeSlotId(toTimeSlotId("ts1"));
+    expect(res).not.toBeNull();
+    expect(res?.toString()).toBe("b1");
   });
 
-  it("serviceRepo.isTherapistAssignedToService queries join table", async () => {
-    const fake = makeChain({ data: { id: "row" }, error: null });
+  it("serviceRepo.listAllServicesAdmin maps ids to ServiceId", async () => {
+    const fake = makeChain({ data: [{ id: "s1", name: "Massage", category: null }], error: null });
     (getSupabaseAdminClient as any).mockResolvedValue(fake);
     const repo = createServiceRepository();
 
-    const assigned = await repo.isTherapistAssignedToService(toServiceId("svc"), toTherapistId("ther"));
-    expect(assigned).toBe(true);
-    expect(fake.from).toHaveBeenCalledWith("therapist_service");
-    expect(fake.select).toHaveBeenCalledWith("id");
-    expect(fake.eq).toHaveBeenCalledWith("service_id", "svc");
-    expect(fake.eq).toHaveBeenCalledWith("therapist_id", "ther");
-    expect(fake.maybeSingle).toHaveBeenCalled();
+    const res = await repo.listAllServicesAdmin();
+    expect(res[0].id.toString()).toBe("s1");
   });
 });

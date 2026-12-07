@@ -34,7 +34,7 @@ export function ConfirmDialog({ open, title = 'Confirm', description, onConfirm,
         <div className="mt-4 flex justify-end gap-2">
           <button
             onClick={onCancel}
-            className="rounded border border-slate-200 px-3 py-1 text-sm text-slate-900 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-400"
+            className="rounded border border-slate-200 px-3 py-1 text-sm text-slate-900 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-500"
           >
             Cancel
           </button>

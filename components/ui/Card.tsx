@@ -6,7 +6,7 @@ interface CardProps {
   role?: string;
 }
 
-export const Card = React.forwardRef<HTMLDivElement, CardProps>(({ children, className = '', role = 'region', ...rest }, ref) => {
+export const Card = React.forwardRef<HTMLDivElement, CardProps>(({ children, className = '', role, ...rest }, ref) => {
   return (
     <div ref={ref} role={role} className={`rounded-xl border border-slate-200 bg-white p-4 shadow-sm ${className}`} {...rest}>
       {children}
